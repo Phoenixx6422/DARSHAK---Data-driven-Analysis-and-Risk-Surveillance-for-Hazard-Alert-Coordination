@@ -1,102 +1,63 @@
-# Pre-Disaster Management & Early Warning System (PDEWS)
-**Integrated Academic Software Engineering Project — Complete Team Collaboration Hub**
+# Darshac · Disaster Awareness, Risk & Safety Hub
 
----
+A static, desktop-first frontend prototype for a pre-disaster monitoring dashboard. It uses plain HTML, CSS, and vanilla JavaScript; there is no build step or package install.
 
-### Team Allocation & Integrated Sub-Project Architecture
+## Run locally
 
-| Member | Primary Responsibility | Integrated Directory | Key Components & Artifacts |
-| :--- | :--- | :--- | :--- |
-| **Yash Raj** | Project Lead + System Architecture | Root (`/`) | System architecture, Docker compose coordination, integration |
-| **Himanshu Shukla** | Database & Monitoring | `db/`, `monitoring/`, `backend/app/notifications/` | PostgreSQL + PostGIS, Prometheus, Grafana, Notification Gateway |
-| **Vaibhav Rawat** | Backend & APIs | `backend/` | FastAPI REST endpoints, WebSockets, data models, `/ui` static mount |
-| **Magai Akash Jagdish** | Data Engineering & GIS | `data_pipeline/` | ETL pipelines, GeoJSON risk zones, PostGIS spatial queries |
-| **Sanskar Dave** | Frontend & Dashboard | `frontend/` | Complete desktop dashboard UI (`index.html`, `map.html`, `news.html`, `profile.html`) + Mock Data |
-| **Mune Harshvardhan Jagdish** | Hazard/Domain & Research | `ml_engine/` | Cyclone (IBTrACS) & Flood (CWC) ML pipelines, multi-hazard aggregator |
-| **Tushar Kanaujiya** | Testing & Deployment | `backend/tests/`, `frontend/tests/` | 23 Python backend unit tests + 67 JavaScript Jest unit tests (90 tests total) |
+- Open `index.html` directly in a modern browser, or
+- Open the project folder in VS Code and use Live Server.
 
----
+The Leaflet maps, Esri tiles, India boundary data, remote icons, and place search require an internet connection. The project includes local mock JSON files. When opened with `file://`, the frontend uses a small in-code fallback because browsers commonly block `fetch()` requests to local files. For the complete map and profile flow, serve the project with VS Code Live Server; it will read JSON files from `data/mock/`.
 
-### Critical Architectural Rule (Fixed)
-> **The Disaster Management Authority has NO involvement in generating, approving, modifying, or influencing predictions, risk assessments, or alerts.**
-> If risk is **High** or **Critical**, emergency warnings are dispatched **automatically** without any manual or authority approval.
+## Pages and features
 
----
+- **Login:** sign in to a temporary demo profile, create a demo profile with an email address, or continue as a guest. This is not production authentication.
+- **Home:** current alert status, local safety score and weather, India mini map, and recent news.
+- **Map:** interactive risk zones with clickable SafetyScore popups, cyclone track, selectable hazard layers, and layer-specific data.
+- **News:** disaster updates with a type filter.
+- **Profile:** initially blank required fields for guest users; editable details and synchronized India-only location preview.
 
-### Folder Hierarchy
+The authority-facing workflow is monitor-only. Alerts are displayed automatically; the prototype has no approval or classification controls. Low and moderate conditions provide risk information and advisory context, while high/critical alerts are highlighted. Estimates are model-based and uncertain; follow official guidance.
+
+Disaster, risk, and weather examples are simulated. The guest profile starts blank rather than showing fabricated personal details. Profile edits and login phone numbers remain only in temporary `sessionStorage`; only the user-selected map location is saved in `localStorage`. Do not enter real personal information: real storage must be handled securely by a backend over HTTPS.
+
+The full map uses the Esri World Light Gray Canvas basemap, with India state and national outlines from geoBoundaries/DataMeet (CC BY 2.5 IN). Place searches use OpenStreetMap Nominatim in demo mode and are restricted to India.
+
+## Folder structure
 
 ```text
-pdews_integrated/
-├── docker-compose.yml              # [Himanshu & Yash] PostGIS, Prometheus, Grafana, Backend
-├── README.md                       # Master Architecture & Integration Guide
-│
-├── db/                             # [Himanshu Shukla] Database & Persistence
-│   ├── migrations/                 # Core tables + PostGIS spatial tables
-│   └── seed/                       # Sample data & SQL seeds
-│
-├── monitoring/                     # [Himanshu Shukla] Observability Stack
-│   ├── prometheus/                 # Scrape targets
-│   └── grafana/datasources/        # Auto-provisioned Prometheus datasource
-│
-├── backend/                        # [Vaibhav Rawat] Core API & WebSockets
-│   ├── app/
-│   │   ├── notifications/          # [Himanshu] Automated Notification Gateway
-│   │   └── main.py                 # REST endpoints, WebSockets & UI mount
-│   └── tests/                      # [Tushar & Himanshu] 23 Pytest Unit Tests
-│
-├── data_pipeline/                  # [Magai Akash Jagdish] GIS & ETL
-│   ├── sample_zones.geojson        # Regional boundary layers & shapefiles
-│   └── README.md
-│
-├── ml_engine/                      # [Mune Harshvardhan Jagdish] AI/ML Hazard Pipelines
-│   ├── hazard_cyclone/             # IBTrACS North Indian Ocean Cyclone Model
-│   ├── hazard_flood/               # CWC River Basin Hydrology Model
-│   ├── risk_engine/                # Multi-Hazard SafetyScore Aggregator
-│   ├── data/                       # Active storm & river gauge feeds
-│   ├── models/                     # Trained .joblib model artifacts
-│   └── notebooks/                  # Training Jupyter notebooks
-│
-└── frontend/                       # [Sanskar Dave & Tushar Kanaujiya]
-    ├── css/styles.css              # Desktop-first styles
-    ├── data/mock/                  # Mock JSONs (alerts, weather, news, profile, zones)
-    ├── js/                         # api.js, utils.js, layout.js, home.js, map.js, news.js, profile.js
-    ├── index.html, map.html, news.html, profile.html
-    └── tests/                      # 67 Jest Unit Tests (utils, api, file-protocol)
+login.html
+index.html
+map.html
+news.html
+profile.html
+css/
+  styles.css
+js/
+  api.js
+  login.js
+  layout.js
+  home.js
+  map.js
+  news.js
+  profile.js
+data/
+  mock/
+    alerts.json
+    live-data.json
+    news.json
+    profile.json
+    risk-zones.json
+    weather.json
 ```
 
----
+## Connect a real API
 
-### How to Run and Test the Integrated System
+`js/api.js` is the data access boundary. It exposes `getActiveAlert()`, `getSafetyScore(lat, lng)`, `getWeather(lat, lng)`, `getNews()`, `getRiskZones(type)`, `getLiveData(type)`, `getProfile()`, and `saveProfile(data)`.
 
-#### 1. Run All Backend Unit Tests (Python / Pytest)
-```powershell
-cd C:\Users\Himanshu\Downloads\pdews_integrated\backend
-python -m pytest tests -v
-```
-*(All 23 backend tests pass covering APIs, WebSockets, PostGIS models, Automated Notification Gateway, and Cyclone/Flood ML pipelines).*
+1. Configure your backend base URL before `js/api.js` loads, for example with a small script in each page: `window.DARSHAK_API_BASE_URL = "https://your-backend.example/api";`.
+2. Set `window.DARSHAK_USE_MOCK = false;` before `js/api.js` loads.
+3. Implement the REST routes used in that file and return the same data shapes as the mock JSON. Profile saving uses `PUT /profile`; the other route paths are defined alongside each API method.
+4. Serve the frontend and backend over HTTPS in production. Keep secrets and personal-data persistence on the backend; do not put credentials in the frontend.
 
-#### 2. Run All Frontend Unit Tests (Node / Jest)
-```powershell
-cd C:\Users\Himanshu\Downloads\pdews_integrated\frontend
-npm test
-```
-*(All 67 frontend tests pass across 3 test suites covering utils, mock fallbacks, and boundary conditions).*
-
-#### 3. Run the Full Integrated Server
-```powershell
-cd C:\Users\Himanshu\Downloads\pdews_integrated\backend
-python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
-```
-* **Interactive Frontend UI:** [http://localhost:8000/ui](http://localhost:8000/ui)
-* **Interactive Swagger API Docs:** [http://localhost:8000/docs](http://localhost:8000/docs)
-* **Real-time WebSockets:** `ws://localhost:8000/ws/alerts`
-* **Automated Notification Logs:** [http://localhost:8000/api/v1/notifications/logs](http://localhost:8000/api/v1/notifications/logs)
-
-#### 4. Run via Docker Compose (With PostGIS & Grafana)
-```powershell
-cd C:\Users\Himanshu\Downloads\pdews_integrated
-docker compose up --build
-```
-* PostGIS Database on port `5432`
-* Prometheus on port `9090`
-* Grafana on port `3001` (user: `admin`, pass: `admin`)
+The example URL above is a placeholder, not a live service. No API keys are required for this prototype.
