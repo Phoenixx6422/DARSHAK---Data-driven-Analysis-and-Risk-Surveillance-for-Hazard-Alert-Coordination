@@ -72,12 +72,13 @@ async function initializeHome() {
     document.getElementById("recent-news-list").innerHTML = tasks[2].value.slice(0, 3).map(item => renderNewsItem(item, true)).join("");
   } else document.getElementById("recent-news-list").innerHTML = `<p class="empty-state">News updates couldn't be loaded. Please try again later.</p>`;
 
-  initializeMiniMap();
+  const activeAlert = tasks[0].status === "fulfilled" ? tasks[0].value : null;
+  initializeMiniMap(activeAlert);
   content.setAttribute("aria-busy", "false");
   if (window.lucide) window.lucide.createIcons();
 }
 
-function initializeMiniMap() {
+function initializeMiniMap(activeAlert) {
   const container = document.getElementById("mini-map");
   if (!container || !window.L) {
     if (container) container.innerHTML = '<div class="empty-state">The map could not load. Check your internet connection.</div>';
@@ -97,9 +98,13 @@ function initializeMiniMap() {
         gradient: { 0.2: "#45b878", 0.45: "#e5ca39", 0.68: "#f18c37", 1: "#dc4148" }
       }).addTo(map);
     }
-    L.marker([15.2, 88.4], {
+    const markerLat = Number.isFinite(activeAlert && activeAlert.lat) ? activeAlert.lat : (zones[0] ? zones[0].lat : 15.2);
+    const markerLng = Number.isFinite(activeAlert && activeAlert.lng) ? activeAlert.lng : (zones[0] ? zones[0].lng : 88.4);
+    const markerTitle = escapeHtml((activeAlert && activeAlert.title) || "Weather alert");
+    const markerLoc = escapeHtml((activeAlert && activeAlert.location) || (zones[0] && zones[0].name) || "Eastern Coast");
+    L.marker([markerLat, markerLng], {
       icon: L.divIcon({ className: "cyclone-div-icon", html: '<div class="cyclone-marker"><i data-lucide="tornado"></i></div>' })
-    }).addTo(map).bindPopup("<strong>Cyclone alert</strong><br>Eastern Coast");
+    }).addTo(map).bindPopup(`<strong>${markerTitle}</strong><br>${markerLoc}`);
     if (window.lucide) window.lucide.createIcons();
   }).catch(error => showToast(error.message, true));
 }

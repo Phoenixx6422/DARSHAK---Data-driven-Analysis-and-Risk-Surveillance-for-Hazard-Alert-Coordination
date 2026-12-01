@@ -31,21 +31,35 @@
   function addZonePopups(group) {
     zones.forEach(zone => {
       const color = severityColors[zone.level] || severityColors.Moderate;
+      const warnLine = zone.warning && zone.warning !== "No Warning"
+        ? `<br><span>IMD: ${escapeHtml(zone.warning)}</span>`
+        : "";
       L.circleMarker([zone.lat, zone.lng], {
         radius: zone.level === "Critical" ? 9 : 7,
         color: "#fff", weight: 2, fillColor: color, fillOpacity: .93
-      }).bindPopup(`<div class="zone-popup"><strong>${escapeHtml(zone.name)}</strong><span>SafetyScore: ${escapeHtml(zone.score)} / 100</span><br><span>Risk level: ${escapeHtml(zone.level)}</span></div>`).addTo(group);
+      }).bindPopup(`<div class="zone-popup"><strong>${escapeHtml(zone.name)}</strong><span>SafetyScore: ${escapeHtml(zone.score)} / 100</span><br><span>Risk level: ${escapeHtml(zone.level)}</span>${warnLine}</div>`).addTo(group);
     });
   }
 
+  function getHotspotZone() {
+    return zones.find(z => z.warning && z.warning !== "No Warning") || zones[0] || {
+      name: "Bay of Bengal", lat: 15.2, lng: 88.4, level: "High", warning: "Active Monitoring"
+    };
+  }
+
   function addCyclone(group) {
-    const track = [[12.2, 87.6], [13.1, 87.8], [14.1, 88.0], [15.2, 88.4], [16.4, 88.8], [17.6, 89.1]];
+    const hotspot = getHotspotZone();
+    const center = [hotspot.lat, hotspot.lng];
+    const track = [
+      [center[0] - 2.4, center[1] - 0.6],
+      [center[0] - 1.2, center[1] - 0.3],
+      center,
+      [center[0] + 1.1, center[1] + 0.3]
+    ];
     L.polyline(track, { color: "#df4851", weight: 3, opacity: .8, dashArray: "7 7" }).addTo(group);
-    if (!cycloneMarker) {
-      cycloneMarker = L.marker([15.2, 88.4], {
-        icon: L.divIcon({ className: "cyclone-div-icon", html: '<div class="cyclone-marker"><i data-lucide="tornado"></i></div>' })
-      }).bindPopup("<strong>Cyclone alert</strong><br>120 km/h · Bay of Bengal");
-    }
+    cycloneMarker = L.marker(center, {
+      icon: L.divIcon({ className: "cyclone-div-icon", html: '<div class="cyclone-marker"><i data-lucide="tornado"></i></div>' })
+    }).bindPopup(`<strong>${escapeHtml(hotspot.level || "Active")} alert</strong><br>${escapeHtml(hotspot.name)}${hotspot.warning ? ` · ${escapeHtml(hotspot.warning)}` : ""}`);
     cycloneMarker.addTo(group);
   }
 
@@ -68,6 +82,7 @@
 
     if (name === "Flood") {
       addFloodRegion(group);
+      addZonePopups(group);
     } else if (name === "Cyclone") {
       const heat = createHeatLayer(weights);
       if (heat) heat.addTo(group);
@@ -76,12 +91,13 @@
       const heat = createHeatLayer(weights);
       if (heat) heat.addTo(group);
       if (name === "Wind" || name === "Pressure") {
-        L.circle([15.2, 88.4], {
+        const hotspot = getHotspotZone();
+        L.circle([hotspot.lat, hotspot.lng], {
           radius: 115000, color: "#3486dc", fillColor: "#559bed", fillOpacity: .16, weight: 2
-        }).addTo(group).bindPopup("<strong>Wind observation</strong><br>120 km/h · NE");
-        L.circle([15.2, 88.4], {
+        }).addTo(group).bindPopup(`<strong>Wind observation</strong><br>${escapeHtml(hotspot.name)}`);
+        L.circle([hotspot.lat, hotspot.lng], {
           radius: 175000, color: "#8057c6", fillColor: "#9c74da", fillOpacity: .08, weight: 2
-        }).addTo(group).bindPopup("<strong>Pressure observation</strong><br>980 hPa · Falling");
+        }).addTo(group).bindPopup(`<strong>Pressure observation</strong><br>${escapeHtml(hotspot.name)}`);
       }
     }
     if (name === "Risk Zones" || name === "Rainfall") addZonePopups(group);
@@ -161,8 +177,17 @@
 
   function searchLocation(query) {
     const position = findKnownPlace(query);
-    if (position) map.setView(position, 7);
-    else showMapError(`No map match for “${query}”. Try a city or country in South Asia.`);
+    if (position) {
+      map.setView(position, 7);
+      return;
+    }
+    const q = String(query || "").toLowerCase();
+    const zoneMatch = zones.find(z => String(z.name || "").toLowerCase().includes(q));
+    if (zoneMatch) {
+      map.setView([zoneMatch.lat, zoneMatch.lng], 7);
+      return;
+    }
+    showMapError(`No map match for “${query}”. Try a city, IMD subdivision, or country in South Asia.`);
   }
 
   async function initializeMap() {

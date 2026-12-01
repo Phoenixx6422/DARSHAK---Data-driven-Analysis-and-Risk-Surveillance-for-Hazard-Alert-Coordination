@@ -160,35 +160,32 @@ def get_risk_zones():
 
 @app.get("/api/v1/news")
 def get_disaster_news():
+    items = realtime_service.fetch_live_news()
     return [
         {
-            "id": 1,
-            "title": "Severe Cyclonic Storm Alert Issued for Coastal Raichur",
-            "category": "Cyclone",
-            "source": "IMD Early Warning Center",
-            "time": "15 mins ago",
-            "severity": "Critical",
-            "summary": "Wind gusts exceeding 110 km/h detected. Automated emergency evacuation protocols initiated for low-lying sectors."
-        },
-        {
-            "id": 2,
-            "title": "Krishna River Basin Inflow Exceeds Safe Reservoir Threshold",
-            "category": "Flood",
-            "source": "Central Water Commission (CWC)",
-            "time": "1 hour ago",
-            "severity": "High",
-            "summary": "Upstream discharge has reached 145,000 cusecs. Flood advisory issued for riparian zones."
-        },
-        {
-            "id": 3,
-            "title": "Heatwave Conditions Projected to Ease by Weekend",
-            "category": "Meteorology",
-            "source": "National Weather Bulletin",
-            "time": "3 hours ago",
-            "severity": "Moderate",
-            "summary": "Urban temperatures currently plateauing at 41C. Pre-monsoon showers anticipated in 48 hours."
+            "id": item["id"],
+            "title": item["headline"],
+            "category": item["type"],
+            "source": item["source"],
+            "time": item["time"],
+            "severity": "High" if "high" in item["headline"].lower() or "critical" in item["headline"].lower() else "Moderate",
+            "summary": item["summary"],
         }
+        for item in items
     ]
+
+
+@app.get("/api/v1/live/sources")
+def get_live_sources_status():
+    """Diagnostic status of direct IMD and MSN Weather live feeds."""
+    zones = realtime_service.fetch_imd_subdivision_warnings()
+    warned_count = sum(1 for z in zones if z.get("warning") and z["warning"] != "No Warning")
+    return {
+        "weather_provider": "MSN Weather (direct)",
+        "hazard_provider": "India Meteorological Department (IMD GeoServer WFS + Bulletins)",
+        "imd_subdivisions_loaded": len(zones),
+        "imd_active_warnings": warned_count,
+    }
 
 @app.get("/api/v1/notifications/logs")
 def get_notification_logs():
@@ -290,32 +287,26 @@ def get_active_alert():
 
 
 @app.get("/map/live-data")
-def get_live_data(layer: str = "Risk Zones"):
+def get_live_data(layer: str = "Risk Zones", lat: Optional[float] = None, lng: Optional[float] = None):
     """
     Frontend expects: {windSpeed, ...} or null for unknown layers.
-    Connected to dynamic real-time layer observations.
+    Connected to live MSN Weather + IMD warnings via RealtimeDataService.
     """
-    return realtime_service.fetch_live_layer_data(layer)
+    return realtime_service.fetch_live_layer_data(layer, lat=lat, lon=lng)
 
 
 @app.get("/risk/score")
 def get_risk_score(lat: float = 21.2, lng: float = 78.1):
     """
     Frontend expects: {name, lat, lng, score, level, weight}.
-    Powered by Layer 3 ML Aggregator Engine (Cyclone + Flood trained models).
+    Powered by live IMD GeoServer subdivision warnings + Layer 3 ML Aggregator Engine.
     """
-    # 1. First check if close to a known static zone
-    best = None
-    best_dist = float("inf")
-    for zone in _risk_zones:
-        dist = abs(zone["lat"] - lat) + abs(zone["lng"] - lng)
-        if dist < best_dist:
-            best_dist = dist
-            best = zone
-    if best and best_dist < 4.0:
-        return best
+    # 1. Check nearest live IMD meteorological subdivision
+    imd_zone = realtime_service.fetch_nearest_imd_zone(lat=lat, lon=lng, max_dist=4.0)
+    if imd_zone:
+        return imd_zone
 
-    # 2. If dynamic coordinates requested, compute dynamically with ML engine
+    # 2. If dynamic coordinates requested outside immediate IMD centroid, compute with ML engine
     if HAS_ML_ENGINE:
         try:
             ml_res = assess_location_risk({"lat": lat, "lon": lng, "name": f"Lat {lat}, Lng {lng}"})
@@ -332,9 +323,7 @@ def get_risk_score(lat: float = 21.2, lng: float = 78.1):
         except Exception:
             pass
 
-    if best and best_dist < 7.0:
-        return best
-    return None
+    return realtime_service.fetch_nearest_imd_zone(lat=lat, lon=lng, max_dist=7.0)
 
 
 @app.get("/api/v1/ml/status")
@@ -357,7 +346,7 @@ def assess_ml_hazard(location: dict):
 def get_weather(lat: float = 21.2, lng: float = 78.1):
     """
     Frontend expects: {temperature, condition, horizon, rainfall, windSpeed, pressure}.
-    Connected to live Open-Meteo meteorological API with fallback caching.
+    Connected directly to live MSN Weather with Open-Meteo & cache fallback.
     """
     return realtime_service.fetch_live_weather(lat=lat, lon=lng)
 
@@ -366,7 +355,7 @@ def get_weather(lat: float = 21.2, lng: float = 78.1):
 def get_news_frontend():
     """
     Frontend expects: {items: [{id, type, headline, source, time, image, summary}]}.
-    Connected to live Google News / NDMA disaster alert RSS feed with fallback caching.
+    Connected directly to live IMD subdivision warnings & bulletins.
     """
     return {"items": realtime_service.fetch_live_news()}
 
@@ -374,7 +363,7 @@ def get_news_frontend():
 @app.get("/risk/zones")
 def get_risk_zones_frontend(type: str = "Risk Zones"):
     """Frontend expects: {zones: [...], type}."""
-    return {"zones": _risk_zones, "type": type}
+    return {"zones": realtime_service.fetch_live_risk_zones(type), "type": type}
 
 
 from starlette.requests import Request as StarletteRequest

@@ -74,4 +74,23 @@
     window.dispatchEvent(new CustomEvent("aegis:search", { detail: { query } }));
     if (page !== "map") window.location.href = `map.html?location=${encodeURIComponent(query)}`;
   });
+
+  if (typeof USE_MOCK !== "undefined" && !USE_MOCK) {
+    document.querySelectorAll(".simulated-badge").forEach(badge => {
+      badge.innerHTML = "<span></span> Live IMD · MSN";
+    });
+    const modeLabel = sidebar.querySelector(".sidebar-bottom span:last-child");
+    if (modeLabel && modeLabel.textContent.trim() === "DEMO MODE") {
+      modeLabel.textContent = "LIVE MODE";
+    }
+    if (typeof getActiveAlert === "function") {
+      getActiveAlert().then(alert => {
+        if (!alert) return;
+        const popTitle = notificationPopover.querySelector("strong");
+        const popDesc = notificationPopover.querySelector("p");
+        if (popTitle) popTitle.textContent = alert.title || "Weather alert";
+        if (popDesc) popDesc.textContent = alert.description || "";
+      }).catch(() => {});
+    }
+  }
 })();
