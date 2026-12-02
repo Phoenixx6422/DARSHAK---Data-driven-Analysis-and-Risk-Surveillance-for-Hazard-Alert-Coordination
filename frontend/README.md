@@ -86,3 +86,19 @@ Manual checklist (run in the browser after `npm test`):
 4. Serve the frontend and backend over HTTPS in production. Keep secrets and personal-data persistence on the backend; do not put credentials in the frontend.
 
 The example URL above is a placeholder, not a live service. No API keys are required for this prototype.
+
+## Cyclone Akvan demo (hardcoded scenario)
+
+The home page, risk map and news show Cyclone Akvan instead of the generic sample hazard. All cyclone values are hardcoded from IMD's national bulletin of 17 Nov 2026 (02:30 IST) and IMD's forecast as reported by news agencies.
+
+- `data/mock/cyclone-track.json`: latest position, observed track, expected path, landfall window, storm-surge area and pattern.
+- `data/mock/alerts.json`, `weather.json`, `risk-zones.json`, `news.json` and `live-data.json`: alert text, weather tiles, zone scores, news and the metrics for each map layer.
+
+The offline fallback in `js/api.js` (`mockFallback`) must match these files. `tests/api-file-protocol.test.js` fails if they drift, so run `npm test` after editing.
+
+Things to keep in mind:
+
+- Only the observed track and the 17 Nov 02:30 IST position come from IMD's bulletin. The dashed path and its intermediate points are schematic, because IMD gives the direction and the landfall window, not every point.
+- The storm has no single wind direction: winds turn anticlockwise around the centre. The map therefore shows the storm's motion with an arrow on the marker.
+- Risk levels and SafetyScores in the zone data are demo values, not model output.
+- The snapshot goes out of date. Check IMD's bulletins (mausam.imd.gov.in) and update the JSON before showing it.

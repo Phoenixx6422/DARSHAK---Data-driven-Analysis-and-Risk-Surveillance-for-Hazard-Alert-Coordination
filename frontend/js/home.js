@@ -8,34 +8,118 @@ function showToast(message, isError) {
   showToast.timeout = window.setTimeout(() => toast.classList.remove("is-visible"), 3200);
 }
 
-function renderNewsItem(item, compact) {
-  const image = escapeHtml(item.image);
-  const headline = escapeHtml(item.headline);
-  return `<article class="news-item">
-    <img class="news-thumb" src="${image}" alt="" loading="lazy" onerror="this.src='https://images.unsplash.com/photo-1518837695005-2083093ee35b?auto=format&fit=crop&w=360&q=70'">
+function escapeLocalHtml(value) {
+  if (typeof escapeHtml === "function") return escapeHtml(value);
+  return String(value == null ? "" : value).replace(/[&<>"']/g, character => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[character]));
+}
+
+function riskBadgeClass(level) {
+  if (typeof riskClass === "function") return riskClass(level);
+  return `risk-${String(level || "").toLowerCase()}`;
+}
+
+function scoreWidth(score) {
+  if (typeof scoreBarWidth === "function") return scoreBarWidth(score);
+  return `${Math.max(0, Math.min(100, Number(score) || 0))}%`;
+}
+
+function refreshIcons() {
+  if (window.darshakRefreshIcons) window.darshakRefreshIcons();
+  else if (window.lucide) window.lucide.createIcons();
+}
+
+function animateNumber(element, target, suffix = "", duration = 620) {
+  if (!element || !Number.isFinite(target)) return;
+  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    element.textContent = `${target}${suffix}`;
+    return;
+  }
+  const start = performance.now();
+  const from = 0;
+  function step(now) {
+    const progress = Math.min(1, (now - start) / duration);
+    const eased = 1 - Math.pow(1 - progress, 3);
+    element.textContent = `${Math.round(from + (target - from) * eased)}${suffix}`;
+    if (progress < 1) window.requestAnimationFrame(step);
+  }
+  window.requestAnimationFrame(step);
+}
+
+function renderNewsItem(item, index) {
+  const image = escapeLocalHtml(item.image);
+  const headline = escapeLocalHtml(item.headline);
+  return `<article class="news-item animate-in" style="--stagger:${index}">
+    <div class="news-thumb-wrap"><img class="news-thumb" src="${image}" alt="" loading="lazy" onerror="this.src='https://images.unsplash.com/photo-1518837695005-2083093ee35b?auto=format&fit=crop&w=360&q=70'"></div>
     <div class="news-item-content"><h3>${headline}</h3>
-      ${compact ? "" : `<p class="news-summary">${escapeHtml(item.summary || "")}</p>`}
-      <div class="news-meta"><span class="news-type">${escapeHtml(item.type)}</span><span class="meta-dot"></span><span class="news-source">${escapeHtml(item.source)}</span><span class="meta-dot"></span><span>${escapeHtml(item.time)}</span></div>
+      <div class="news-meta"><span class="news-type">${escapeLocalHtml(item.type)}</span><span class="meta-dot"></span><span class="news-source">${escapeLocalHtml(item.source)}</span><span class="meta-dot"></span><span>${escapeLocalHtml(item.time)}</span></div>
     </div>
   </article>`;
 }
 
+function mountHeroCyclone() {
+  const art = document.querySelector(".alert-art");
+  if (!art || !window.DarshakCyclone) return;
+  if (art.querySelector(".cyclone-hero-canvas")) return;
+  window.DarshakCyclone.mountCycloneCanvas(art, {
+    theme: "dark",
+    size: 168,
+    particleCount: 44,
+    speed: 0.9,
+    className: "cyclone-hero-canvas"
+  });
+}
+
+let miniMapApi = null;
+
 async function initializeHome() {
   const content = document.querySelector(".home-content");
   content.setAttribute("aria-busy", "true");
-  const tasks = await Promise.allSettled([
+
+  const savedLoc = typeof getSavedLocation === "function" ? getSavedLocation() : null;
+  const initialLat = savedLoc ? savedLoc.lat : 21.2;
+  const initialLng = savedLoc ? savedLoc.lng : 78.1;
+
+  miniMapApi = initializeMiniMap(savedLoc);
+
+  const [alertRes, profileRes, newsRes, scoreRes, weatherRes] = await Promise.allSettled([
     getActiveAlert(),
     getProfile(),
-    getNews()
+    getNews(),
+    getSafetyScore(initialLat, initialLng),
+    getWeather(initialLat, initialLng)
   ]);
-  const profile = tasks[1].status === "fulfilled" ? tasks[1].value : null;
-  const latitude = Number.isFinite(profile && profile.lat) ? profile.lat : 21.2;
-  const longitude = Number.isFinite(profile && profile.lng) ? profile.lng : 78.1;
-  const localTasks = await Promise.allSettled([getSafetyScore(latitude, longitude), getWeather(latitude, longitude)]);
-  if (profile && profile.name) document.getElementById("greeting-name").textContent = profile.name.split(/\s+/)[0];
-  if (tasks[1].status === "rejected") showToast(tasks[1].reason.message, true);
-  if (tasks[0].status === "fulfilled") {
-    const alert = tasks[0].value;
+
+  const profile = profileRes.status === "fulfilled" ? profileRes.value : null;
+  if (profile && profile.name) {
+    document.getElementById("greeting-name").textContent = profile.name.split(/\s+/)[0];
+  } else {
+    const session = typeof getSession === "function" ? getSession() : null;
+    if (session && session.name && session.name !== "Guest") {
+      document.getElementById("greeting-name").textContent = session.name.split(/\s+/)[0];
+    }
+  }
+  if (profileRes.status === "rejected") showToast(profileRes.reason.message, true);
+
+  const profileLat = Number.isFinite(profile && profile.lat) ? profile.lat : initialLat;
+  const profileLng = Number.isFinite(profile && profile.lng) ? profile.lng : initialLng;
+  const locationChanged = profileLat !== initialLat || profileLng !== initialLng;
+
+  let finalScoreRes = scoreRes;
+  let finalWeatherRes = weatherRes;
+  if (locationChanged) {
+    [finalScoreRes, finalWeatherRes] = await Promise.allSettled([
+      getSafetyScore(profileLat, profileLng),
+      getWeather(profileLat, profileLng)
+    ]);
+  }
+  if (miniMapApi && profile && profile.lat != null && profile.lng != null) {
+    miniMapApi.setUserLocation(profile);
+  }
+
+  if (alertRes.status === "fulfilled") {
+    const alert = alertRes.value;
     const hero = document.getElementById("alert-section");
     if (!alert) {
       hero.classList.add("no-alert");
@@ -47,61 +131,554 @@ async function initializeHome() {
       document.getElementById("alert-kicker").textContent = `${String(alert.level || "ACTIVE").toUpperCase()} WEATHER ALERT`;
       document.getElementById("alert-title").textContent = alert.title;
       document.getElementById("alert-description").textContent = alert.description;
+      mountHeroCyclone();
     }
-  } else showToast(tasks[0].reason.message, true);
+  } else {
+    showToast(alertRes.reason.message, true);
+    mountHeroCyclone();
+  }
 
-  if (localTasks[0].status === "fulfilled" && localTasks[0].value) {
-    const { score, level } = localTasks[0].value;
-    document.getElementById("safety-score").textContent = score;
+  if (finalScoreRes.status === "fulfilled" && finalScoreRes.value) {
+    const { score, level } = finalScoreRes.value;
+    const clampedScore = Math.max(0, Math.min(100, Number(score) || 0));
+    animateNumber(document.getElementById("safety-score"), clampedScore);
     const risk = document.getElementById("safety-risk");
     risk.textContent = `${level} risk`;
-    risk.className = `risk-badge ${riskClass(level)}`;
-    document.getElementById("score-fill").style.width = scoreBarWidth(score);
-  } else if (localTasks[0].status === "rejected") showToast(localTasks[0].reason.message, true);
+    risk.className = `risk-badge ${riskBadgeClass(level)}`;
+    const fill = document.getElementById("score-fill");
+    fill.style.width = "0%";
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        fill.style.width = `${clampedScore}%`;
+      });
+    });
+  } else if (finalScoreRes.status === "rejected") {
+    showToast(finalScoreRes.reason.message, true);
+  }
 
-  if (localTasks[1].status === "fulfilled") {
-    const weather = localTasks[1].value;
-    document.getElementById("weather-temp").textContent = `${weather.temperature}°C`;
-    document.getElementById("weather-condition").innerHTML = `${escapeHtml(weather.condition)} <span>(${escapeHtml(weather.horizon)})</span>`;
+  if (finalWeatherRes.status === "fulfilled" && finalWeatherRes.value) {
+    const weather = finalWeatherRes.value;
+    const tempNum = Number(weather.temperature);
+    if (Number.isFinite(tempNum)) {
+      animateNumber(document.getElementById("weather-temp"), tempNum, "°C", 520);
+    } else {
+      document.getElementById("weather-temp").textContent = weather.label || `${weather.temperature}°C`;
+    }
+    document.getElementById("weather-condition").innerHTML = `${escapeLocalHtml(weather.condition)} <span>(${escapeLocalHtml(weather.horizon)})</span>`;
     document.getElementById("weather-rain").textContent = weather.rainfall;
     document.getElementById("weather-wind").textContent = weather.windSpeed;
     document.getElementById("weather-pressure").textContent = weather.pressure;
-  } else showToast(localTasks[1].reason.message, true);
+  } else if (finalWeatherRes.status === "rejected") {
+    showToast(finalWeatherRes.reason.message, true);
+  }
 
-  if (tasks[2].status === "fulfilled") {
-    document.getElementById("recent-news-list").innerHTML = tasks[2].value.slice(0, 3).map(item => renderNewsItem(item, true)).join("");
-  } else document.getElementById("recent-news-list").innerHTML = `<p class="empty-state">News updates couldn't be loaded. Please try again later.</p>`;
+  if (newsRes.status === "fulfilled") {
+    document.getElementById("recent-news-list").innerHTML = newsRes.value.slice(0, 3).map((item, idx) => renderNewsItem(item, idx)).join("");
+  } else {
+    document.getElementById("recent-news-list").innerHTML = `<p class="empty-state">News updates couldn't be loaded. Please try again later.</p>`;
+  }
 
-  initializeMiniMap();
+  setupLocationEvaluator();
+  setupSimulationWizard();
+
+  const existingSim = typeof getActiveSimulation === "function" ? getActiveSimulation() : null;
+  if (existingSim) {
+    applySimulationToDashboard(existingSim);
+  }
+
   content.setAttribute("aria-busy", "false");
-  if (window.lucide) window.lucide.createIcons();
+  refreshIcons();
 }
 
-function initializeMiniMap() {
+async function updateHomeLocation(latitude, longitude, labelName) {
+  const statusEl = document.getElementById("location-eval-status");
+  if (statusEl) {
+    statusEl.style.display = "block";
+    statusEl.textContent = `Evaluating live multi-hazard risk for ${labelName} (${latitude.toFixed(2)}, ${longitude.toFixed(2)})...`;
+  }
+
+  try {
+    const [scoreRes, weatherRes] = await Promise.all([
+      getSafetyScore(latitude, longitude),
+      getWeather(latitude, longitude)
+    ]);
+
+    if (scoreRes) {
+      const { score, level } = scoreRes;
+      document.getElementById("safety-score").textContent = Math.round(score);
+      const risk = document.getElementById("safety-risk");
+      risk.textContent = `${level} risk`;
+      risk.className = `risk-badge ${riskBadgeClass(level)}`;
+      document.getElementById("score-fill").style.width = scoreWidth(score);
+    }
+
+    if (weatherRes) {
+      document.getElementById("weather-temp").textContent = Number.isFinite(Number(weatherRes.temperature))
+        ? `${weatherRes.temperature}°C`
+        : (weatherRes.label || "N/A");
+      document.getElementById("weather-condition").innerHTML = `${escapeLocalHtml(weatherRes.condition)} <span>(${escapeLocalHtml(weatherRes.horizon)})</span>`;
+      document.getElementById("weather-rain").textContent = weatherRes.rainfall;
+      document.getElementById("weather-wind").textContent = weatherRes.windSpeed;
+      document.getElementById("weather-pressure").textContent = weatherRes.pressure;
+    }
+
+    if (miniMapApi) {
+      miniMapApi.setUserLocation({ location: labelName, name: labelName, lat: latitude, lng: longitude });
+    }
+
+    if (statusEl) {
+      statusEl.textContent = `Live data active for ${labelName}. Risk level: ${scoreRes ? scoreRes.level : 'Updated'}.`;
+    }
+    showToast(`Updated conditions for ${labelName}!`);
+  } catch (err) {
+    if (statusEl) statusEl.textContent = `Error evaluating location: ${err.message}`;
+    showToast(`Could not evaluate location: ${err.message}`, true);
+  }
+}
+
+function setupLocationEvaluator() {
+  const form = document.getElementById("custom-location-form");
+  const gpsBtn = document.getElementById("use-my-gps-button");
+  if (!form) return;
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const query = document.getElementById("custom-location-input").value.trim();
+    if (!query) return;
+
+    const coordMatch = query.match(/^([-+]?\d*\.?\d+)[,\s]+([-+]?\d*\.?\d+)$/);
+    if (coordMatch) {
+      const lat = parseFloat(coordMatch[1]);
+      const lon = parseFloat(coordMatch[2]);
+      updateHomeLocation(lat, lon, `Coordinates (${lat}, ${lon})`);
+      return;
+    }
+
+    if (typeof searchIndianLocation === "function") {
+      try {
+        const found = await searchIndianLocation(query);
+        if (found && Number.isFinite(found.lat) && Number.isFinite(found.lng)) {
+          updateHomeLocation(found.lat, found.lng, found.name || query);
+          return;
+        }
+      } catch (_) {}
+    }
+
+    if (typeof findKnownPlace === "function") {
+      const known = findKnownPlace(query);
+      if (known) {
+        updateHomeLocation(known[0], known[1], query);
+        return;
+      }
+    }
+
+    updateHomeLocation(21.2, 78.1, query);
+  });
+
+  if (gpsBtn && navigator.geolocation) {
+    gpsBtn.addEventListener("click", () => {
+      gpsBtn.disabled = true;
+      gpsBtn.textContent = "Detecting GPS...";
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          gpsBtn.disabled = false;
+          gpsBtn.innerHTML = '<i data-lucide="crosshair"></i> Use My GPS';
+          const lat = pos.coords.latitude;
+          const lon = pos.coords.longitude;
+          document.getElementById("custom-location-input").value = `${lat.toFixed(3)}, ${lon.toFixed(3)}`;
+          updateHomeLocation(lat, lon, "Your GPS Position");
+          refreshIcons();
+        },
+        (err) => {
+          gpsBtn.disabled = false;
+          gpsBtn.innerHTML = '<i data-lucide="crosshair"></i> Use My GPS';
+          showToast(`GPS unavailable: ${err.message}`, true);
+          refreshIcons();
+        },
+        { timeout: 7000 }
+      );
+    });
+  }
+}
+
+let lastSimulationResult = null;
+
+function setupSimulationWizard() {
+  const modal = document.getElementById("simulation-modal");
+  const openBtn = document.getElementById("open-simulation-modal-btn");
+  const closeBtn = document.getElementById("close-simulation-modal-btn");
+  const form = document.getElementById("disaster-simulation-form");
+  const applyBtn = document.getElementById("apply-sim-to-dashboard-btn");
+
+  if (!modal) return;
+
+  const rainRange = document.getElementById("sim-rainfall-range");
+  const rainVal = document.getElementById("sim-rainfall-val");
+  if (rainRange && rainVal) {
+    rainRange.addEventListener("input", () => { rainVal.textContent = `${rainRange.value} mm`; });
+  }
+
+  const windRange = document.getElementById("sim-wind-range");
+  const windVal = document.getElementById("sim-wind-val");
+  if (windRange && windVal) {
+    windRange.addEventListener("input", () => { windVal.textContent = `${windRange.value} km/h`; });
+  }
+
+  const pressRange = document.getElementById("sim-pressure-range");
+  const pressVal = document.getElementById("sim-pressure-val");
+  if (pressRange && pressVal) {
+    pressRange.addEventListener("input", () => { pressVal.textContent = `${pressRange.value} hPa`; });
+  }
+
+  const gaugeRange = document.getElementById("sim-gauge-range");
+  const gaugeVal = document.getElementById("sim-gauge-val");
+  if (gaugeRange && gaugeVal) {
+    gaugeRange.addEventListener("input", () => {
+      const v = parseFloat(gaugeRange.value);
+      gaugeVal.textContent = `${v >= 0 ? '+' : ''}${v.toFixed(1)} m`;
+    });
+  }
+
+  const tempRange = document.getElementById("sim-temp-range");
+  const tempVal = document.getElementById("sim-temp-val");
+  if (tempRange && tempVal) {
+    tempRange.addEventListener("input", () => {
+      tempVal.textContent = `${tempRange.value} °C`;
+    });
+  }
+
+  const resetBtn = document.getElementById("reset-realtime-btn");
+  if (resetBtn) {
+    resetBtn.addEventListener("click", () => {
+      if (typeof clearActiveSimulation === "function") clearActiveSimulation();
+      window.location.reload();
+    });
+  }
+
+  if (openBtn) {
+    openBtn.addEventListener("click", () => {
+      modal.style.display = "block";
+      refreshIcons();
+    });
+  }
+
+  if (closeBtn) {
+    closeBtn.addEventListener("click", () => {
+      modal.style.display = "none";
+    });
+  }
+
+  modal.addEventListener("click", (e) => {
+    if (e.target === modal) modal.style.display = "none";
+  });
+
+  document.querySelectorAll(".sim-preset-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      applyPresetValues(btn.dataset.preset);
+    });
+  });
+
+  if (form) {
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const runBtn = document.getElementById("sim-run-btn");
+      if (runBtn) {
+        runBtn.disabled = true;
+        runBtn.innerHTML = '<i data-lucide="loader"></i> Calculating ML Hazards...';
+        refreshIcons();
+      }
+
+      const payload = {
+        scenario_name: "User Simulation",
+        location_name: document.getElementById("sim-location").value.trim() || "Simulation Area",
+        latitude: parseFloat(document.getElementById("sim-lat").value) || 16.216,
+        longitude: parseFloat(document.getElementById("sim-lng").value) || 77.356,
+        rainfall_24h_mm: parseFloat(document.getElementById("sim-rainfall-range").value) || 0,
+        wind_speed_kmh: parseFloat(document.getElementById("sim-wind-range").value) || 0,
+        pressure_hpa: parseFloat(document.getElementById("sim-pressure-range").value) || 1010,
+        temperature_c: parseFloat((document.getElementById("sim-temp-range") || {}).value) || 30,
+        river_gauge_above_danger_m: parseFloat(document.getElementById("sim-gauge-range").value) || 0,
+        settlement_type: document.getElementById("sim-settlement").value,
+        drainage_condition: document.getElementById("sim-drainage").value,
+        distance_to_coast_km: 180.0
+      };
+
+      try {
+        const result = await runDisasterSimulation(payload);
+        lastSimulationResult = result;
+        displaySimulationResult(result);
+        showToast("Simulation evaluated successfully!");
+      } catch (err) {
+        showToast(`Simulation failed: ${err.message}`, true);
+      } finally {
+        if (runBtn) {
+          runBtn.disabled = false;
+          runBtn.innerHTML = '<i data-lucide="zap"></i> Run Simulation & Calculate Risk';
+          refreshIcons();
+        }
+      }
+    });
+  }
+
+  if (applyBtn) {
+    applyBtn.addEventListener("click", () => {
+      if (!lastSimulationResult) return;
+      if (typeof setActiveSimulation === "function") setActiveSimulation(lastSimulationResult);
+      applySimulationToDashboard(lastSimulationResult);
+      modal.style.display = "none";
+      showToast("Simulated disaster scenario active! Click 'Go Back to Real-Time Data' to restore live feeds.");
+    });
+  }
+}
+
+function applyPresetValues(presetType) {
+  const presets = {
+    cyclone_akvan: {
+      location: "Odisha & Andhra Coast",
+      lat: 17.686, lng: 83.218,
+      rain: 210, wind: 130, pres: 965, temp: 27, gauge: 0.5,
+      settlement: "coastal_village", drainage: "poor"
+    },
+    krishna_flood: {
+      location: "Raichur Basin",
+      lat: 16.216, lng: 77.356,
+      rain: 185, wind: 45, pres: 998, temp: 26, gauge: 2.4,
+      settlement: "river_basin", drainage: "average"
+    },
+    urban_deluge: {
+      location: "Chennai / Mumbai",
+      lat: 13.082, lng: 80.270,
+      rain: 240, wind: 70, pres: 992, temp: 26, gauge: 1.2,
+      settlement: "urban", drainage: "poor"
+    },
+    severe_heatwave: {
+      location: "Central India / Vidarbha",
+      lat: 21.145, lng: 79.088,
+      rain: 0, wind: 12, pres: 1004, temp: 46, gauge: -2.0,
+      settlement: "urban", drainage: "average"
+    },
+    himalayan_landslide: {
+      location: "Uttarakhand / Chamoli",
+      lat: 30.402, lng: 79.320,
+      rain: 220, wind: 35, pres: 996, temp: 18, gauge: 1.6,
+      settlement: "rural", drainage: "poor"
+    },
+    baseline_calm: {
+      location: "Raichur Campus",
+      lat: 16.216, lng: 77.356,
+      rain: 5, wind: 15, pres: 1012, temp: 28, gauge: -2.0,
+      settlement: "urban", drainage: "good"
+    }
+  };
+
+  const p = presets[presetType];
+  if (!p) return;
+
+  document.getElementById("sim-location").value = p.location;
+  document.getElementById("sim-lat").value = p.lat;
+  document.getElementById("sim-lng").value = p.lng;
+
+  document.getElementById("sim-rainfall-range").value = p.rain;
+  document.getElementById("sim-rainfall-val").textContent = `${p.rain} mm`;
+
+  document.getElementById("sim-wind-range").value = p.wind;
+  document.getElementById("sim-wind-val").textContent = `${p.wind} km/h`;
+
+  document.getElementById("sim-pressure-range").value = p.pres;
+  document.getElementById("sim-pressure-val").textContent = `${p.pres} hPa`;
+
+  document.getElementById("sim-gauge-range").value = p.gauge;
+  document.getElementById("sim-gauge-val").textContent = `${p.gauge >= 0 ? '+' : ''}${p.gauge.toFixed(1)} m`;
+
+  const tempEl = document.getElementById("sim-temp-range");
+  if (tempEl) {
+    tempEl.value = p.temp;
+    document.getElementById("sim-temp-val").textContent = `${p.temp} °C`;
+  }
+
+  document.getElementById("sim-settlement").value = p.settlement;
+  document.getElementById("sim-drainage").value = p.drainage;
+}
+
+function displaySimulationResult(result) {
+  const container = document.getElementById("sim-result-container");
+  if (!container) return;
+
+  container.style.display = "block";
+  document.getElementById("sim-result-title").textContent = `Simulation Result: ${result.location.name}`;
+  const hs = result.hazard_scores || {};
+  document.getElementById("sim-result-threat").textContent =
+    `Dominant: ${String(result.dominant_hazard).toUpperCase()} | Cyclone: ${hs.cyclone_risk ?? 0}% · Flood: ${hs.flood_risk ?? 0}% · Heatwave: ${hs.heatwave_risk ?? 0}% · Landslide: ${hs.landslide_risk ?? 0}%`;
+  document.getElementById("sim-result-score").textContent = Math.round(result.safety_score);
+
+  const badge = document.getElementById("sim-result-badge");
+  badge.textContent = `${result.risk_level} Risk`;
+  badge.className = `risk-badge ${riskBadgeClass(result.risk_level)}`;
+
+  document.getElementById("sim-result-urgency").textContent = result.evacuation_urgency;
+  document.getElementById("sim-result-advisory").textContent = result.advisory;
+
+  const alertPill = document.getElementById("sim-alert-pill");
+  const alertText = document.getElementById("sim-alert-text");
+  if (result.automated_notification_triggered) {
+    alertPill.style.background = "#ef4444";
+    alertText.textContent = "Automated Warning Broadcast Active (Dispatched with Zero Authority Approval)";
+  } else {
+    alertPill.style.background = "#10b981";
+    alertText.textContent = "Conditions within Safe Threshold (Warning Broadcast on Standby)";
+  }
+
+  refreshIcons();
+}
+
+function applySimulationToDashboard(result) {
+  document.getElementById("safety-score").textContent = Math.round(result.safety_score);
+  const riskBadge = document.getElementById("safety-risk");
+  riskBadge.textContent = `${result.risk_level} risk`;
+  riskBadge.className = `risk-badge ${riskBadgeClass(result.risk_level)}`;
+  document.getElementById("score-fill").style.width = scoreWidth(result.safety_score);
+
+  const inp = result.inputs || {};
+  document.getElementById("weather-condition").innerHTML = `Simulated ${escapeLocalHtml(result.dominant_hazard)} hazard <span>(${escapeLocalHtml(result.risk_level)})</span>`;
+  document.getElementById("weather-rain").textContent = `${inp.rainfall_24h_mm || 0} mm / 24h`;
+  document.getElementById("weather-wind").textContent = `${inp.wind_speed_kmh || 0} km/h`;
+  document.getElementById("weather-pressure").textContent = `${inp.pressure_hpa || 1000} hPa`;
+
+  const hero = document.getElementById("alert-section");
+  if (result.risk_level === "High" || result.risk_level === "Critical") {
+    hero.classList.remove("no-alert");
+    document.getElementById("alert-kicker").textContent = `${result.risk_level.toUpperCase()} SIMULATED ALERT`;
+    document.getElementById("alert-title").textContent = `Simulated Alert: ${result.dominant_hazard.toUpperCase()} at ${result.location.name}`;
+    document.getElementById("alert-description").textContent = result.advisory;
+    mountHeroCyclone();
+  } else {
+    hero.classList.add("no-alert");
+    document.getElementById("alert-kicker").textContent = "ALL CLEAR (SIMULATION)";
+    document.getElementById("alert-title").textContent = `Normal Conditions at ${result.location.name}`;
+    document.getElementById("alert-description").textContent = result.advisory;
+  }
+
+  if (miniMapApi && result.location) {
+    miniMapApi.setUserLocation({
+      location: result.location.name,
+      name: result.location.name,
+      lat: result.location.latitude,
+      lng: result.location.longitude
+    });
+  }
+
+  const statusEl = document.getElementById("location-eval-status");
+  if (statusEl) {
+    statusEl.style.display = "block";
+    statusEl.textContent = `Simulation active for ${result.location.name}. SafetyScore: ${Math.round(result.safety_score)}/100 (${result.risk_level}).`;
+  }
+
+  const resetBtn = document.getElementById("reset-realtime-btn");
+  if (resetBtn) {
+    resetBtn.style.display = "inline-flex";
+  }
+
+  document.querySelectorAll(".simulated-badge").forEach(badge => {
+    badge.innerHTML = '<span style="background:#7c3aed;"></span> Simulated Mode';
+  });
+}
+
+function initializeMiniMap(initialProfile) {
   const container = document.getElementById("mini-map");
   if (!container || !window.L) {
     if (container) container.innerHTML = '<div class="empty-state">The map could not load. Check your internet connection.</div>';
-    return;
+    return null;
   }
-  const map = L.map(container, { zoomControl: false, attributionControl: true, scrollWheelZoom: false }).setView([21.8, 84.5], 4);
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    maxZoom: 18,
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+  const map = L.map(container, {
+    zoomControl: false,
+    preferCanvas: true,
+    attributionControl: true,
+    scrollWheelZoom: false,
+    minZoom: 3,
+    zoomSnap: 0.25,
+    maxBounds: [[6, 67], [38, 99]],
+    maxBoundsViscosity: 1
+  }).setView([22.8, 79.5], 4);
+
+  L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
+    maxZoom: 16,
+    attribution: "Tiles &copy; Esri"
+  }).addTo(map);
+  L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}", {
+    maxZoom: 16,
+    attribution: "Labels &copy; Esri"
   }).addTo(map);
   L.control.zoom({ position: "topright" }).addTo(map);
-  getRiskZones("Risk Zones").then(result => {
-    const zones = result.zones || [];
-    if (L.heatLayer) {
-      L.heatLayer(zones.map(zone => [zone.lat, zone.lng, zone.weight]), {
-        radius: 32, blur: 25, maxZoom: 7, minOpacity: .3,
-        gradient: { 0.2: "#45b878", 0.45: "#e5ca39", 0.68: "#f18c37", 1: "#dc4148" }
-      }).addTo(map);
+  map.createPane("indiaBoundaries");
+  map.getPane("indiaBoundaries").style.zIndex = 390;
+  map.createPane("indiaBoundaryOutline");
+  map.getPane("indiaBoundaryOutline").style.zIndex = 391;
+
+  Promise.all([getIndiaBoundaries(), getIndiaOutline()]).then(([boundaries, outline]) => {
+    L.geoJSON(boundaries, {
+      pane: "indiaBoundaries",
+      style: feature => {
+        const name = String((feature.properties && (feature.properties.shapeName || feature.properties.NAME_1)) || "").toLowerCase();
+        const northernTerritory = name.includes("jammu") || name.includes("ladakh");
+        return {
+          color: northernTerritory ? "#355d78" : "#7c9bac",
+          weight: northernTerritory ? 1.7 : 0.8,
+          opacity: 0.92,
+          fillColor: "#e5f0f3",
+          fillOpacity: 0.12
+        };
+      }
+    }).addTo(map);
+    const outlineLayer = L.geoJSON(outline, {
+      pane: "indiaBoundaryOutline",
+      style: { color: "#174765", weight: 2.8, opacity: 0.98, fillColor: "#b9d1da", fillOpacity: 0.08 }
+    }).addTo(map);
+    map.fitBounds(outlineLayer.getBounds(), { padding: [8, 8], maxZoom: 4.5 });
+  }).catch(() => {});
+
+  Promise.allSettled([getRiskZones("Risk Zones"), getCycloneTrack()]).then(([zoneTask, trackTask]) => {
+    if (zoneTask.status === "fulfilled") {
+      const zones = zoneTask.value.zones || [];
+      if (L.heatLayer) {
+        L.heatLayer(zones.map(zone => [zone.lat, zone.lng, zone.weight]), {
+          radius: 32, blur: 25, maxZoom: 7, minOpacity: 0.3,
+          gradient: { 0.2: "#45b878", 0.45: "#e5ca39", 0.68: "#f18c37", 1: "#dc4148" }
+        }).addTo(map);
+      }
     }
-    L.marker([15.2, 88.4], {
-      icon: L.divIcon({ className: "cyclone-div-icon", html: '<div class="cyclone-marker"><i data-lucide="tornado"></i></div>' })
-    }).addTo(map).bindPopup("<strong>Cyclone alert</strong><br>Eastern Coast");
-    if (window.lucide) window.lucide.createIcons();
+
+    if (trackTask.status === "fulfilled" && trackTask.value && trackTask.value.active !== false && trackTask.value.current) {
+      const group = L.layerGroup().addTo(map);
+      if (typeof addCycloneTrack === "function" && trackTask.value.landfall) {
+        addCycloneTrack(group, trackTask.value);
+        addCycloneMarker(group, trackTask.value);
+      }
+      if (window.DarshakCyclone && window.DarshakCyclone.createLeafletCycloneLayer) {
+        window.DarshakCyclone.createLeafletCycloneLayer(
+          [trackTask.value.current.lat, trackTask.value.current.lng],
+          { latRadius: 4.5, lngRadius: 4.7, particleCount: 40, speed: 0.9 }
+        ).addTo(map);
+      }
+    }
   }).catch(error => showToast(error.message, true));
+
+  let userMarker = null;
+  function setUserLocation(profile) {
+    if (!profile || profile.lat == null || profile.lng == null) return;
+    const lat = Number(profile.lat);
+    const lng = Number(profile.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+    if (!userMarker) {
+      userMarker = L.marker([lat, lng]).addTo(map);
+    } else {
+      userMarker.setLatLng([lat, lng]);
+    }
+    userMarker.bindPopup(`<strong>Saved / Target Location</strong><br>${escapeLocalHtml(profile.location || profile.name)}`);
+  }
+
+  if (initialProfile) setUserLocation(initialProfile);
+
+  return { setUserLocation };
 }
 
 initializeHome().catch(error => showToast(error.message, true));

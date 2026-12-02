@@ -25,7 +25,7 @@ describe("api.js when opened from file:// (branch: built-in fallback data)", () 
   test("getActiveAlert uses the built-in fallback and never calls fetch", async () => {
     const api = require("../js/api");
     const alert = await api.getActiveAlert();
-    expect(alert.title).toBe("Cyclone Alert");
+    expect(alert.title).toBe("Cyclone Akvan heads for the Andhra Pradesh coast");
     expect(global.fetch).not.toHaveBeenCalled();
   });
 
@@ -35,5 +35,25 @@ describe("api.js when opened from file:// (branch: built-in fallback data)", () 
       fs.readFileSync(path.join(__dirname, "..", "data", "mock", "weather.json"), "utf8")
     );
     expect(await api.getWeather(26.8, 80.9)).toEqual(fromFile);
+  });
+});
+
+describe("api.js fallback data matches data/mock files (no drift)", () => {
+  function readMock(file) {
+    return JSON.parse(fs.readFileSync(path.join(__dirname, "..", "data", "mock", file), "utf8"));
+  }
+
+  test("every fallback dataset equals its JSON file, and fetch is never used", async () => {
+    const api = require("../js/api");
+    expect(await api.getActiveAlert()).toEqual(readMock("alerts.json"));
+    expect(await api.getWeather(26.8, 80.9)).toEqual(readMock("weather.json"));
+    expect(await api.getNews()).toEqual(readMock("news.json").items);
+    expect((await api.getRiskZones("Risk Zones")).zones).toEqual(readMock("risk-zones.json").zones);
+    expect(await api.getCycloneTrack()).toEqual(readMock("cyclone-track.json"));
+    const live = readMock("live-data.json");
+    for (const layer of Object.keys(live)) {
+      expect(await api.getLiveData(layer)).toEqual(live[layer]);
+    }
+    expect(global.fetch).not.toHaveBeenCalled();
   });
 });

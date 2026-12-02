@@ -67,6 +67,12 @@ class NotificationService:
                 }
                 dispatches.extend([sms_payload, email_payload])
                 self.dispatched_history.extend([sms_payload, email_payload])
+                try:
+                    from app.storage.storage_manager import storage_manager
+                    storage_manager.save_notification(sms_payload)
+                    storage_manager.save_notification(email_payload)
+                except Exception:
+                    pass
 
             logger.warning(
                 f"[AUTOMATED ALERT DISPATCHED] Region: {region_name} | Level: {normalized_risk} | "

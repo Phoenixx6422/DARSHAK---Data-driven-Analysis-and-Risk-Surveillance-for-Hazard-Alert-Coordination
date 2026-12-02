@@ -80,3 +80,49 @@ def test_frontend_static_serving():
     response = client.get("/ui/index.html")
     assert response.status_code == 200
     assert "<!doctype html>" in response.text.lower()
+    login_response = client.get("/ui/login.html")
+    assert login_response.status_code == 200
+    assert "darshac" in login_response.text.lower()
+
+def test_frontend_auth_session_and_guest():
+    guest_res = client.post("/auth/guest", json={})
+    assert guest_res.status_code == 200
+    assert guest_res.json() == {"name": "Guest", "phone": None, "mode": "guest"}
+
+    auth_res = client.post("/auth/session", json={"name": "Himanshu Shukla", "phone": "9876543210"})
+    assert auth_res.status_code == 200
+    assert auth_res.json() == {"name": "Himanshu Shukla", "phone": "9876543210", "mode": "registered"}
+
+def test_frontend_location_search():
+    res = client.get("/locations/search?q=Agra")
+    assert res.status_code == 200
+    data = res.json()
+    assert data is not None
+    assert "Agra" in data["name"]
+    assert isinstance(data["lat"], float)
+    assert isinstance(data["lng"], float)
+
+    raichur_res = client.get("/locations/search?q=Raichur")
+    assert raichur_res.status_code == 200
+    assert "Raichur" in raichur_res.json()["name"]
+
+def test_frontend_profile_support_message():
+    res = client.post("/profile/message", json={"message": "Need shelter status update", "sender_name": "Himanshu"})
+    assert res.status_code == 200
+    data = res.json()
+    assert data["status"] == "received"
+    assert isinstance(data["id"], int)
+
+def test_frontend_google_auth():
+    res = client.post("/auth/google", json={
+        "name": "Himanshu Shukla",
+        "email": "cs25b1017@iiitraichur.ac.in",
+        "picture": "https://example.com/avatar.png",
+        "sub": "google-oauth-sub-123"
+    })
+    assert res.status_code == 200
+    data = res.json()
+    assert data["mode"] == "google"
+    assert data["name"] == "Himanshu Shukla"
+    assert data["email"] == "cs25b1017@iiitraichur.ac.in"
+    assert data["picture"] == "https://example.com/avatar.png"

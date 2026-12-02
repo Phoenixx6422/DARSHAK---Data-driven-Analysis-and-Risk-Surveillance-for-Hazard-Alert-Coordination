@@ -1,0 +1,45 @@
+{
+  "name": "Akvan",
+  "category": "Cyclonic storm",
+  "asOf": "17 Nov 2026, 02:30 IST",
+  "source": "IMD national bulletin of 17 Nov 2026 (02:30 IST position) and IMD forecasts as reported by news agencies",
+  "nameOrigin": "Name contributed by Iran for the North Indian Ocean list",
+  "imdAlert": "Orange alert for Andhra Pradesh and adjoining south Odisha coasts (17 Nov)",
+  "current": {
+    "time": "17 Nov, 02:30 IST",
+    "lat": 12.2,
+    "lng": 85.7,
+    "category": "Cyclonic storm",
+    "windRange": "62–88 km/h",
+    "motion": "NNW, after nearly stalling for 9 hours",
+    "bearingDeg": 337.5,
+    "distances": "610 km E of Chennai · 670 km SSE of Visakhapatnam · 660 km SE of Machilipatnam (IMD, 16 Nov 20:30 IST)"
+  },
+  "observed": [
+    { "time": "16 Nov, 11:30 IST", "lat": 11.7, "lng": 86.0, "category": "Deep depression", "wind": "55 km/h", "gust": "70 km/h", "motion": "NNW at 17 km/h" },
+    { "time": "17 Nov, 02:30 IST", "lat": 12.2, "lng": 85.7, "category": "Cyclonic storm" }
+  ],
+  "pathNote": "Points after 02:30 IST on 17 Nov are schematic. IMD gives the direction, timing and landfall window, not these exact positions.",
+  "path": [
+    { "time": "17 Nov, evening", "lat": 13.4, "lng": 85.2, "category": "Severe cyclonic storm" },
+    { "time": "19 Nov, late", "lat": 15.2, "lng": 82.5, "category": "Very severe cyclonic storm", "wind": "115–125 km/h", "gust": "140 km/h" }
+  ],
+  "landfall": {
+    "window": "Between Nellore and Tuni, Andhra Pradesh and Yanam coasts",
+    "time": "Around noon, Friday 20 Nov 2026",
+    "wind": "120–130 km/h",
+    "gust": "145 km/h",
+    "point": { "lat": 16.2, "lng": 81.1 },
+    "coastline": [[14.4, 80.15], [15.2, 80.25], [15.83, 80.35], [15.9, 80.47], [16.19, 81.13], [16.42, 81.7], [16.6, 82.0], [16.99, 82.25], [17.36, 82.55]]
+  },
+  "surge": {
+    "height": "1–1.5 m above the tide",
+    "districts": "Prakasam, Bapatla, Krishna, West Godavari, Konaseema, Kakinada",
+    "polygon": [[15.83, 80.35], [15.9, 80.47], [16.19, 81.13], [16.42, 81.7], [16.6, 82.0], [16.99, 82.25], [16.85, 82.02], [16.65, 81.85], [16.3, 81.4], [16.1, 80.95], [15.85, 80.25], [15.8, 80.1]]
+  },
+  "pattern": {
+    "summary": "Strong convection west and north-west of the centre",
+    "environment": "Sea surface 29–30 °C; wind shear 20–25 knots (JTWC, 16 Nov)"
+  },
+  "pressure": "1002 hPa at 11:30 IST on 16 Nov (deep depression stage)"
+}

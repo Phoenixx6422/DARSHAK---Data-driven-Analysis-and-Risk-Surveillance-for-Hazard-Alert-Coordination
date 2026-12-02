@@ -1,101 +1,451 @@
 // =====================================================================
-// PDEWS Frontend API Layer
+// PDEWS / DARSHak Frontend API Layer
 // Auto-detects backend: when served via FastAPI (/ui), calls real API.
 // When opened as a local file (file://), falls back to built-in mock data.
-// Manual override: set window.PDEWS_USE_MOCK = true to force mock mode.
+// Manual override: set window.DARSHAK_USE_MOCK / window.DARSHAK_API_BASE_URL
+// (or window.PDEWS_USE_MOCK / window.AEGIS_API_BASE_URL).
 // =====================================================================
 
-// Auto-detect: if served from an HTTP server, try the real backend.
-// If opened as file:// or mock is forced, use built-in fallback data.
 const USE_MOCK = (function () {
+  if (typeof window !== "undefined" && window.DARSHAK_USE_MOCK !== undefined) return window.DARSHAK_USE_MOCK !== false;
   if (typeof window !== "undefined" && window.PDEWS_USE_MOCK !== undefined) return window.PDEWS_USE_MOCK;
-  if (typeof window !== "undefined" && window.AEGIS_API_BASE_URL) return false;
+  if (typeof window !== "undefined" && (window.DARSHAK_API_BASE_URL || window.AEGIS_API_BASE_URL)) return false;
   if (typeof window !== "undefined" && window.location.protocol === "file:") return true;
-  // When served from FastAPI at /ui, the origin IS the backend
   if (typeof window !== "undefined" && window.location.pathname.startsWith("/ui")) return false;
   return true;
 })();
 
-// When served from /ui, the backend is the same origin (no /ui prefix for API calls).
-// Otherwise use the explicitly configured URL or empty string.
 const BASE_URL = (function () {
+  if (typeof window !== "undefined" && window.DARSHAK_API_BASE_URL) return window.DARSHAK_API_BASE_URL;
   if (typeof window !== "undefined" && window.AEGIS_API_BASE_URL) return window.AEGIS_API_BASE_URL;
-  if (typeof window !== "undefined" && !USE_MOCK) {
-    // Same-origin: API routes are at the root, e.g. /alerts/active, /news, etc.
-    return window.location.origin;
-  }
+  if (typeof window !== "undefined" && !USE_MOCK) return window.location.origin;
   return "";
 })();
 
+if (typeof window !== "undefined") {
+  window.DARSHAK_GOOGLE_CLIENT_ID = window.DARSHAK_GOOGLE_CLIENT_ID || "941504830305-8b9vqn3bebb2b6vs34cua3476bi11hvc.apps.googleusercontent.com";
+}
+
+const LOCATIONS = {
+  "Lucknow, Uttar Pradesh": { lat: 26.8467, lng: 80.9462 },
+  "Agra, Uttar Pradesh": { lat: 27.1767, lng: 78.0081 },
+  "New Delhi, Delhi": { lat: 28.6139, lng: 77.2090 },
+  "Mumbai, Maharashtra": { lat: 19.0760, lng: 72.8777 },
+  "Kolkata, West Bengal": { lat: 22.5726, lng: 88.3639 },
+  "Chennai, Tamil Nadu": { lat: 13.0827, lng: 80.2707 },
+  "Bengaluru, Karnataka": { lat: 12.9716, lng: 77.5946 },
+  "Guwahati, Assam": { lat: 26.1445, lng: 91.7362 },
+  "Raichur, Karnataka": { lat: 16.2160, lng: 77.3566 }
+};
+
+const LOCAL_INDIA_BOUNDARIES_URL = "data/india-adm1.geojson";
+const LOCAL_INDIA_OUTLINE_URL = "data/india-adm0.geojson";
+const INDIA_BOUNDARIES_URL = "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/IND/ADM1/geoBoundaries-IND-ADM1_simplified.geojson";
+const INDIA_OUTLINE_URL = "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/IND/ADM0/geoBoundaries-IND-ADM0_simplified.geojson";
+let indiaBoundariesPromise;
+let indiaOutlinePromise;
+let lastGeocodeAt = 0;
+const geocodeCache = {};
+
 const mockFallback = {
   "alerts.json": {
-    active: true,
-    title: "Cyclone Alert",
-    description: "High risk of heavy rainfall in Eastern Coast in next 48 hours",
-    location: "Eastern Coast",
-    level: "High",
-    updated: "3 hours ago"
+    "active": true,
+    "title": "Cyclone Akvan heads for the Andhra Pradesh coast",
+    "description": "Very severe cyclonic storm expected to cross between Nellore and Tuni around noon on 20 Nov, with winds of 120–130 km/h and gusts to 145 km/h. A storm surge of 1–1.5 m is forecast in six coastal districts.",
+    "location": "Andhra Pradesh and Yanam coasts",
+    "level": "Critical",
+    "updated": "IMD bulletin, 17 Nov 2026, 02:30 IST"
   },
   "weather.json": {
-    temperature: 26,
-    condition: "Heavy Rain",
-    horizon: "Next 24h",
-    rainfall: "84 mm",
-    windSpeed: "120 km/h",
-    pressure: "980 hPa"
+    "label": "Cyclone",
+    "condition": "Very severe cyclonic storm",
+    "horizon": "Landfall, 20 Nov",
+    "rainfall": "≥210 mm (isolated)",
+    "windSpeed": "120–130 km/h",
+    "pressure": "1002 hPa (16 Nov)"
   },
   "risk-zones.json": {
-    zones: [
-      { name: "Bay of Bengal", lat: 18.4, lng: 88.2, score: 24, level: "Critical", weight: 1.0 },
-      { name: "Odisha Coast", lat: 20.2, lng: 86.8, score: 38, level: "High", weight: 0.82 },
-      { name: "Eastern India", lat: 23.1, lng: 84.4, score: 52, level: "Moderate", weight: 0.62 },
-      { name: "Bangladesh Coast", lat: 22.4, lng: 90.2, score: 34, level: "High", weight: 0.78 },
-      { name: "Central India", lat: 21.2, lng: 78.1, score: 65, level: "Moderate", weight: 0.38 },
-      { name: "Lucknow Region", lat: 26.8467, lng: 80.9462, score: 72, level: "Moderate", weight: 0.32 },
-      { name: "Western Bay", lat: 16.8, lng: 84.4, score: 42, level: "High", weight: 0.7 },
-      { name: "Assam", lat: 26.4, lng: 92.4, score: 57, level: "Moderate", weight: 0.54 }
+    "zones": [
+      { "name": "Storm core, Bay of Bengal", "lat": 12.2, "lng": 85.7, "score": 30, "level": "High", "weight": 0.8 },
+      { "name": "Nellore–Prakasam coast", "lat": 15.2, "lng": 80.2, "score": 28, "level": "High", "weight": 0.84 },
+      { "name": "Krishna–Machilipatnam coast", "lat": 16.2, "lng": 81.1, "score": 12, "level": "Critical", "weight": 1 },
+      { "name": "East Godavari–Kakinada coast", "lat": 17, "lng": 82.2, "score": 30, "level": "High", "weight": 0.82 },
+      { "name": "Ganjam–Gopalpur, Odisha", "lat": 19.3, "lng": 84.9, "score": 36, "level": "High", "weight": 0.78 },
+      { "name": "North Tamil Nadu & Puducherry", "lat": 11.9, "lng": 79.8, "score": 55, "level": "Moderate", "weight": 0.45 },
+      { "name": "South Bengal coast", "lat": 22.2, "lng": 88.2, "score": 48, "level": "Moderate", "weight": 0.5 },
+      { "name": "Lucknow Region", "lat": 26.8467, "lng": 80.9462, "score": 72, "level": "Moderate", "weight": 0.32 }
     ]
   },
   "news.json": {
-    items: [
-      { id: 1, type: "Cyclone", headline: "Cyclone alert issued for the Eastern Coast", source: "Regional Weather Desk", time: "2 hours ago", image: "https://images.unsplash.com/photo-1527482797697-8795b05a13fe?auto=format&fit=crop&w=360&q=80", summary: "Strong winds and heavy rain are possible along coastal districts over the next 48 hours." },
-      { id: 2, type: "Rainfall", headline: "Heavy rainfall in Assam, rivers above danger level", source: "Weather Monitor", time: "5 hours ago", image: "https://images.unsplash.com/photo-1519692933481-e162a57d6721?auto=format&fit=crop&w=360&q=80", summary: "Residents near river banks are advised to monitor local updates and avoid flooded roads." },
-      { id: 3, type: "Landslide", headline: "Landslide risk increased in Uttarakhand", source: "Regional Weather Desk", time: "1 day ago", image: "https://images.unsplash.com/photo-1511497584788-876760111969?auto=format&fit=crop&w=360&q=80", summary: "Recent rainfall has increased the possibility of slope instability in vulnerable areas." },
-      { id: 4, type: "Flood", headline: "Flood watch continues for low-lying delta districts", source: "Community Resilience Bulletin", time: "1 day ago", image: "https://images.unsplash.com/photo-1547683905-f686c993aae5?auto=format&fit=crop&w=360&q=80", summary: "Keep emergency supplies accessible and follow instructions from local officials." },
-      { id: 5, type: "Rainfall", headline: "Monsoon showers expected across central India", source: "Weather Monitor", time: "2 days ago", image: "https://images.unsplash.com/photo-1433863448220-78aaa064ff47?auto=format&fit=crop&w=360&q=80", summary: "Scattered showers are forecast, with locally heavy rain possible in some districts." }
+    "items": [
+      {
+        "id": 1,
+        "type": "Cyclone",
+        "headline": "IMD: Cyclone Akvan to reach the Andhra coast on 20 November",
+        "source": "India Meteorological Department",
+        "time": "17 Nov, 02:30 IST",
+        "image": "https://images.unsplash.com/photo-1527482797697-8795b05a13fe?auto=format&fit=crop&w=360&q=80",
+        "summary": "The storm stalled over the central Bay of Bengal overnight. It is expected to become a very severe cyclonic storm before landfall between Nellore and Tuni."
+      },
+      {
+        "id": 2,
+        "type": "Cyclone",
+        "headline": "Odisha deploys 74 rescue teams and begins early evacuations",
+        "source": "Business Standard (PTI)",
+        "time": "17 Nov, 10:05 IST",
+        "image": "https://images.unsplash.com/photo-1527482797697-8795b05a13fe?auto=format&fit=crop&w=360&q=80",
+        "summary": "Collectors in several southern districts have been told to move people out of landslide-prone areas and open relief centres."
+      },
+      {
+        "id": 3,
+        "type": "Rainfall",
+        "headline": "Extremely heavy rain possible on the north Andhra coast",
+        "source": "India Meteorological Department",
+        "time": "17 Nov, 02:30 IST",
+        "image": "https://images.unsplash.com/photo-1519692933481-e162a57d6721?auto=format&fit=crop&w=360&q=80",
+        "summary": "Isolated falls of 21 cm or more are forecast on 19 and 20 November, with heavy rain across coastal Andhra Pradesh and Odisha."
+      },
+      {
+        "id": 4,
+        "type": "Flood",
+        "headline": "Storm surge of 1–1.5 m expected at landfall in six Andhra districts",
+        "source": "India Meteorological Department",
+        "time": "16 Nov, 16:00 IST",
+        "image": "https://images.unsplash.com/photo-1547683905-f686c993aae5?auto=format&fit=crop&w=360&q=80",
+        "summary": "Low-lying areas of Prakasam, Bapatla, Krishna, West Godavari, Konaseema and Kakinada could flood, most of all in Bapatla, Krishna and West Godavari."
+      },
+      {
+        "id": 5,
+        "type": "Cyclone",
+        "headline": "Trawlers recalled and fishing halted at Visakhapatnam",
+        "source": "Business Standard (citing The Hindu)",
+        "time": "17 Nov, 10:05 IST",
+        "image": "https://images.unsplash.com/photo-1527482797697-8795b05a13fe?auto=format&fit=crop&w=360&q=80",
+        "summary": "Fisheries officials and the Coast Guard have asked boats to return, and marine work at the fishing harbour is on hold."
+      }
     ]
   },
   "profile.json": {
-    name: "User Name",
-    email: "user@example.com",
-    phone: "+91 98765 43210",
-    location: "Lucknow, Uttar Pradesh",
-    lat: 26.8467,
-    lng: 80.9462,
-    familyContacts: [
-      { name: "Ananya Sharma", phone: "+91 98765 43211" },
-      { name: "Rohan Sharma", phone: "+91 98765 43212" }
-    ],
-    emergencyContact: "Emergency contact: +91 112",
-    bloodGroup: "B+",
-    otherInfo: "Asthma medication in emergency kit",
-    preferences: { smsAlerts: true, emailAlerts: true, appAlerts: true }
+    "name": "",
+    "email": "",
+    "phone": "",
+    "location": "",
+    "lat": null,
+    "lng": null,
+    "familyContacts": [],
+    "emergencyContact": "",
+    "bloodGroup": "",
+    "otherInfo": "",
+    "preferences": { "smsAlerts": false, "emailAlerts": false, "appAlerts": false }
   },
   "live-data.json": {
-    "Risk Zones": { windSpeed: "120 km/h", pressure: "980 hPa", location: "15.2°N, 88.4°E", lastUpdated: "3 hours ago" },
-    "Cyclone": { windSpeed: "120 km/h", pressure: "980 hPa", location: "15.2°N, 88.4°E", lastUpdated: "3 hours ago" },
-    "Rainfall": { rainfall: "84 mm / 24h", intensity: "Heavy", location: "Eastern Coast", lastUpdated: "1 hour ago" },
-    "Flood": { affectedArea: "Low-lying delta districts", alertLevel: "Watch", location: "Bangladesh Coast", lastUpdated: "2 hours ago" },
-    "Wind": { windSpeed: "120 km/h", gusts: "145 km/h", direction: "NE", location: "15.2°N, 88.4°E", lastUpdated: "3 hours ago" },
-    "Pressure": { pressure: "980 hPa", trend: "Falling", location: "Bay of Bengal", lastUpdated: "3 hours ago" }
+    "Risk Zones": {
+      "windSpeed": "120–130 km/h (landfall)",
+      "pressure": "1002 hPa (16 Nov)",
+      "location": "Nellore–Tuni coast",
+      "lastUpdated": "17 Nov, 02:30 IST"
+    },
+    "Cyclone": {
+      "status": "Cyclonic storm, 62–88 km/h",
+      "location": "12.2°N, 85.7°E",
+      "motion": "NNW, then WNW",
+      "windSpeed": "120–130 km/h at landfall",
+      "gusts": "145 km/h at landfall",
+      "pressure": "1002 hPa (16 Nov)",
+      "pattern": "Convection W & NW (16 Nov)",
+      "landfall": "Nellore–Tuni, 20 Nov noon",
+      "lastUpdated": "17 Nov, 02:30 IST",
+      "timeline": [
+        { "time": "17 Nov, evening", "text": "Severe cyclonic storm over the west-central Bay of Bengal" },
+        { "time": "19 Nov, late", "text": "Very severe cyclonic storm: winds 115–125 km/h, gusts 140 km/h" },
+        { "time": "20 Nov, about 11:30 IST", "text": "Landfall between Nellore and Tuni: winds 120–130 km/h, gusts 145 km/h" },
+        { "time": "20 Nov, late", "text": "Over land, winds ease to 90–100 km/h" }
+      ],
+      "note": "Solid line: observed track (IMD). Dashed line and dots: approximate path, because IMD gives the direction and landfall window, not every point. IMD orange alert for Andhra Pradesh and south Odisha coasts (17 Nov)."
+    },
+    "Rainfall": {
+      "rainfall": "≥210 mm / 24h (isolated)",
+      "intensity": "Extremely heavy",
+      "location": "North coastal Andhra",
+      "lastUpdated": "IMD forecast, 17 Nov"
+    },
+    "Flood": {
+      "affectedArea": "Prakasam to Kakinada coast",
+      "alertLevel": "Storm surge 1–1.5 m",
+      "location": "Six Andhra districts",
+      "lastUpdated": "IMD, 16 Nov, 16:00 IST"
+    },
+    "Wind": {
+      "windSpeed": "120–130 km/h (landfall)",
+      "gusts": "145 km/h (landfall)",
+      "direction": "Anticlockwise, moving NNW",
+      "location": "Nellore–Tuni coast",
+      "lastUpdated": "IMD forecast, 17 Nov"
+    },
+    "Pressure": {
+      "pressure": "1002 hPa (16 Nov)",
+      "trend": "Not reported since 16 Nov",
+      "location": "11.7°N, 86.0°E",
+      "lastUpdated": "16 Nov, 11:30 IST"
+    }
+  },
+  "cyclone-track.json": {
+    "name": "Akvan",
+    "category": "Cyclonic storm",
+    "asOf": "17 Nov 2026, 02:30 IST",
+    "source": "IMD national bulletin of 17 Nov 2026 (02:30 IST position) and IMD forecasts as reported by news agencies",
+    "nameOrigin": "Name contributed by Iran for the North Indian Ocean list",
+    "imdAlert": "Orange alert for Andhra Pradesh and adjoining south Odisha coasts (17 Nov)",
+    "current": {
+      "time": "17 Nov, 02:30 IST",
+      "lat": 12.2,
+      "lng": 85.7,
+      "category": "Cyclonic storm",
+      "windRange": "62–88 km/h",
+      "motion": "NNW, after nearly stalling for 9 hours",
+      "bearingDeg": 337.5,
+      "distances": "610 km E of Chennai · 670 km SSE of Visakhapatnam · 660 km SE of Machilipatnam (IMD, 16 Nov 20:30 IST)"
+    },
+    "observed": [
+      {
+        "time": "16 Nov, 11:30 IST",
+        "lat": 11.7,
+        "lng": 86,
+        "category": "Deep depression",
+        "wind": "55 km/h",
+        "gust": "70 km/h",
+        "motion": "NNW at 17 km/h"
+      },
+      {
+        "time": "17 Nov, 02:30 IST",
+        "lat": 12.2,
+        "lng": 85.7,
+        "category": "Cyclonic storm"
+      }
+    ],
+    "pathNote": "Points after 02:30 IST on 17 Nov are schematic. IMD gives the direction, timing and landfall window, not these exact positions.",
+    "path": [
+      { "time": "17 Nov, evening", "lat": 13.4, "lng": 85.2, "category": "Severe cyclonic storm" },
+      { "time": "19 Nov, late", "lat": 15.2, "lng": 82.5, "category": "Very severe cyclonic storm", "wind": "115–125 km/h", "gust": "140 km/h" }
+    ],
+    "landfall": {
+      "window": "Between Nellore and Tuni, Andhra Pradesh and Yanam coasts",
+      "time": "Around noon, Friday 20 Nov 2026",
+      "wind": "120–130 km/h",
+      "gust": "145 km/h",
+      "point": { "lat": 16.2, "lng": 81.1 },
+      "coastline": [
+        [14.4, 80.15], [15.2, 80.25], [15.83, 80.35], [15.9, 80.47],
+        [16.19, 81.13], [16.42, 81.7], [16.6, 82], [16.99, 82.25], [17.36, 82.55]
+      ]
+    },
+    "surge": {
+      "height": "1–1.5 m above the tide",
+      "districts": "Prakasam, Bapatla, Krishna, West Godavari, Konaseema, Kakinada",
+      "polygon": [
+        [15.83, 80.35], [15.9, 80.47], [16.19, 81.13], [16.42, 81.7],
+        [16.6, 82], [16.99, 82.25], [16.85, 82.02], [16.65, 81.85],
+        [16.3, 81.4], [16.1, 80.95], [15.85, 80.25], [15.8, 80.1]
+      ]
+    },
+    "pattern": {
+      "summary": "Strong convection west and north-west of the centre",
+      "environment": "Sea surface 29–30 °C; wind shear 20–25 knots (JTWC, 16 Nov)"
+    },
+    "pressure": "1002 hPa at 11:30 IST on 16 Nov (deep depression stage)"
   }
 };
 
 let profileDraft = null;
 const mockCache = {};
 
+async function loginOrRegister(payload) {
+  const session = USE_MOCK
+    ? { name: payload.name, phone: payload.phone, mode: "registered", createdAt: new Date().toISOString() }
+    : await requestApi("/auth/session", { method: "POST", body: JSON.stringify(payload) });
+  if (typeof sessionStorage !== "undefined") {
+    sessionStorage.setItem("darshak.session", JSON.stringify(session));
+  }
+  return session;
+}
+
+async function loginWithGoogle(googleUser) {
+  const payload = {
+    name: googleUser.name || "Google User",
+    email: googleUser.email || "",
+    picture: googleUser.picture || "",
+    sub: googleUser.sub || "",
+    mode: "google",
+    createdAt: new Date().toISOString()
+  };
+  const session = USE_MOCK
+    ? payload
+    : await requestApi("/auth/google", { method: "POST", body: JSON.stringify(payload) });
+  if (typeof sessionStorage !== "undefined") {
+    sessionStorage.setItem("darshak.session", JSON.stringify(session));
+  }
+  const currentProfile = await getProfile();
+  await saveProfile({
+    ...currentProfile,
+    name: session.name || currentProfile.name,
+    email: session.email || currentProfile.email,
+    picture: session.picture || currentProfile.picture || ""
+  });
+  return session;
+}
+
+async function continueAsGuest() {
+  const session = USE_MOCK
+    ? { name: "Guest", phone: null, mode: "guest", createdAt: new Date().toISOString() }
+    : await requestApi("/auth/guest", { method: "POST", body: JSON.stringify({}) });
+  if (typeof sessionStorage !== "undefined") {
+    sessionStorage.setItem("darshak.session", JSON.stringify(session));
+  }
+  return session;
+}
+
+function getSession() {
+  if (typeof sessionStorage === "undefined") return null;
+  try { return JSON.parse(sessionStorage.getItem("darshak.session")); } catch (_) { return null; }
+}
+
+function clearSession() {
+  if (typeof sessionStorage !== "undefined") {
+    sessionStorage.removeItem("darshak.session");
+  }
+}
+
+function getSavedLocation() {
+  if (typeof localStorage === "undefined") return null;
+  try {
+    const saved = JSON.parse(localStorage.getItem("darshak.location"));
+    if (saved && saved.name && Number.isFinite(Number(saved.lat)) && Number.isFinite(Number(saved.lng))) {
+      return { name: saved.name, lat: Number(saved.lat), lng: Number(saved.lng) };
+    }
+  } catch (_) {}
+  return null;
+}
+
+function getLocations() {
+  return Object.entries(LOCATIONS).map(([name, coordinates]) => ({ name, ...coordinates }));
+}
+
+async function fetchJsonCached(url, cacheName) {
+  if (typeof window !== "undefined" && "caches" in window) {
+    try {
+      const cache = await window.caches.open("darshak-geo-v1");
+      const cached = await cache.match(url);
+      if (cached && cached.ok) return cached.json();
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`${cacheName} is unavailable (${response.status}).`);
+      cache.put(url, response.clone()).catch(() => {});
+      return response.json();
+    } catch (error) {
+      if (error && error.message && error.message.includes("unavailable")) throw error;
+    }
+  }
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`${cacheName} is unavailable (${response.status}).`);
+  return response.json();
+}
+
+async function getIndiaBoundaries() {
+  if (!indiaBoundariesPromise) {
+    const load = (typeof window !== "undefined" && window.location.protocol !== "file:")
+      ? fetchJsonCached(LOCAL_INDIA_BOUNDARIES_URL, "India boundaries").catch(() => fetchJsonCached(INDIA_BOUNDARIES_URL, "India boundaries"))
+      : fetchJsonCached(INDIA_BOUNDARIES_URL, "India boundaries");
+    indiaBoundariesPromise = load.catch(error => {
+      indiaBoundariesPromise = null;
+      throw error;
+    });
+  }
+  return indiaBoundariesPromise;
+}
+
+async function getIndiaOutline() {
+  if (!indiaOutlinePromise) {
+    const load = (typeof window !== "undefined" && window.location.protocol !== "file:")
+      ? fetchJsonCached(LOCAL_INDIA_OUTLINE_URL, "India outline").catch(() => fetchJsonCached(INDIA_OUTLINE_URL, "India outline"))
+      : fetchJsonCached(INDIA_OUTLINE_URL, "India outline");
+    indiaOutlinePromise = load.catch(error => {
+      indiaOutlinePromise = null;
+      throw error;
+    });
+  }
+  return indiaOutlinePromise;
+}
+
+function getActiveSimulation() {
+  if (typeof sessionStorage === "undefined") return null;
+  try {
+    const raw = sessionStorage.getItem("darshak.active_simulation");
+    return raw ? JSON.parse(raw) : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function setActiveSimulation(simResult) {
+  if (typeof sessionStorage === "undefined" || !simResult) return;
+  try {
+    sessionStorage.setItem("darshak.active_simulation", JSON.stringify(simResult));
+  } catch (_) {}
+}
+
+function clearActiveSimulation() {
+  if (typeof sessionStorage === "undefined") return;
+  sessionStorage.removeItem("darshak.active_simulation");
+}
+
+async function searchIndianLocation(query) {
+  const normalized = String(query || "").trim();
+  if (!normalized) return null;
+  const localMatch = getLocations().find(location =>
+    location.name.toLowerCase() === normalized.toLowerCase() ||
+    location.name.split(",")[0].toLowerCase() === normalized.toLowerCase()
+  );
+  if (localMatch) return localMatch;
+  if (!USE_MOCK) return requestApi(`/locations/search?q=${encodeURIComponent(normalized)}`);
+  const cacheKey = normalized.toLowerCase();
+  if (geocodeCache[cacheKey]) return geocodeCache[cacheKey];
+
+  const wait = Math.max(0, 1100 - (Date.now() - lastGeocodeAt));
+  if (wait) await new Promise(resolve => setTimeout(resolve, wait));
+  lastGeocodeAt = Date.now();
+  let response;
+  try {
+    const url = new URL("https://nominatim.openstreetmap.org/search");
+    url.search = new URLSearchParams({
+      q: normalized,
+      format: "jsonv2",
+      countrycodes: "in",
+      addressdetails: "1",
+      limit: "1"
+    });
+    response = await fetch(url.toString());
+  } catch (_) {
+    throw new Error("Place search is unavailable. Check your connection and try again.");
+  }
+  if (!response.ok) throw new Error(`Place search failed (${response.status}).`);
+  const results = await response.json();
+  if (!results.length) return null;
+
+  const result = results[0];
+  const address = result.address || {};
+  const name = address.city || address.town || address.village ||
+    address.municipality || address.county || normalized;
+  const state = address.state || address.state_district;
+  const location = {
+    name: state ? `${name}, ${state}` : name,
+    lat: Number(result.lat),
+    lng: Number(result.lon)
+  };
+  geocodeCache[cacheKey] = location;
+  return location;
+}
+
 async function requestApi(path, options) {
-  if (!BASE_URL) throw new Error("Connect a backend by setting AEGIS_API_BASE_URL before disabling mock data.");
+  if (!BASE_URL) throw new Error("Connect a backend by setting DARSHAK_API_BASE_URL before disabling mock data.");
   let response;
   try {
     response = await fetch(`${BASE_URL.replace(/\/$/, "")}${path}`, {
@@ -154,28 +504,192 @@ async function getRiskZones(type) {
   return { ...data, type };
 }
 
-async function getLiveData(type) {
-  if (!USE_MOCK) return requestApi(`/map/live-data?layer=${encodeURIComponent(type)}`);
+async function getLiveData(type, lat = 16.216, lng = 77.356) {
+  if (!USE_MOCK) return requestApi(`/map/live-data?layer=${encodeURIComponent(type)}&lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`);
   const data = await getMockFile("live-data.json");
   return data[type] || null;
 }
 
+async function getCycloneTrack() {
+  return apiGet("/cyclone/track", "cyclone-track.json");
+}
+
 async function getProfile() {
   if (!USE_MOCK) return requestApi("/profile");
+  const session = getSession();
   if (profileDraft) return structuredClone(profileDraft);
-  return structuredClone(await getMockFile("profile.json"));
+  let savedLocation = getSavedLocation();
+  const profile = structuredClone(await getMockFile("profile.json"));
+  let savedProfile = null;
+  if (typeof sessionStorage !== "undefined") {
+    try { savedProfile = JSON.parse(sessionStorage.getItem("darshak.profile.details")); } catch (_) {}
+  }
+  if (savedProfile) Object.assign(profile, savedProfile);
+  if (session && session.mode === "registered") {
+    profile.name = session.name || profile.name;
+    profile.phone = session.phone || profile.phone;
+  } else if (session && session.mode === "google") {
+    profile.name = session.name || profile.name;
+    profile.email = session.email || profile.email;
+    profile.picture = session.picture || profile.picture || "";
+  }
+  if (savedLocation) {
+    profile.location = savedLocation.name;
+    profile.lat = savedLocation.lat;
+    profile.lng = savedLocation.lng;
+  }
+  profileDraft = structuredClone(profile);
+  return structuredClone(profileDraft);
 }
 
 async function saveProfile(data) {
   if (!USE_MOCK) return requestApi("/profile", { method: "PUT", body: JSON.stringify(data) });
-  // Demo-only in-memory storage; real storage will be handled securely by the backend over HTTPS.
+  if (typeof sessionStorage !== "undefined") {
+    sessionStorage.setItem("darshak.profile.details", JSON.stringify(data));
+  }
+  if (typeof localStorage !== "undefined" && data.location && Number.isFinite(Number(data.lat)) && Number.isFinite(Number(data.lng))) {
+    localStorage.setItem("darshak.location", JSON.stringify({
+      name: data.location,
+      lat: data.lat,
+      lng: data.lng
+    }));
+  }
   profileDraft = structuredClone(data);
   return structuredClone(profileDraft);
 }
 
+async function sendSupportMessage(message, senderName = "") {
+  if (!USE_MOCK) {
+    return requestApi("/profile/message", {
+      method: "POST",
+      body: JSON.stringify({ message, sender_name: senderName })
+    });
+  }
+  return { status: "received", mode: "demo" };
+}
+
+async function getSimulationPresets() {
+  if (!USE_MOCK) return requestApi("/api/v1/simulation/presets");
+  return {
+    presets: [
+      {
+        id: "cyclone_akvan",
+        name: "Very Severe Cyclone Akvan Landfall",
+        location_name: "Odisha & Andhra Coast",
+        latitude: 17.6868,
+        longitude: 83.2185,
+        hazard_focus: "cyclone",
+        rainfall_24h_mm: 210.0,
+        wind_speed_kmh: 130.0,
+        pressure_hpa: 965.0,
+        river_gauge_above_danger_m: 0.5,
+        distance_to_coast_km: 15.0,
+        settlement_type: "coastal_village",
+        drainage_condition: "poor"
+      },
+      {
+        id: "krishna_flood",
+        name: "Krishna Basin Monsoon Inflow Surge",
+        location_name: "Raichur",
+        latitude: 16.2160,
+        longitude: 77.3566,
+        hazard_focus: "flood",
+        rainfall_24h_mm: 185.0,
+        wind_speed_kmh: 45.0,
+        pressure_hpa: 998.0,
+        river_gauge_above_danger_m: 2.4,
+        distance_to_coast_km: 360.0,
+        settlement_type: "river_basin",
+        drainage_condition: "average"
+      },
+      {
+        id: "urban_deluge",
+        name: "Urban Flash Flood & Clogged Drainage",
+        location_name: "Chennai / Mumbai",
+        latitude: 13.0827,
+        longitude: 80.2707,
+        hazard_focus: "compound",
+        rainfall_24h_mm: 240.0,
+        wind_speed_kmh: 70.0,
+        pressure_hpa: 992.0,
+        river_gauge_above_danger_m: 1.2,
+        distance_to_coast_km: 10.0,
+        settlement_type: "urban",
+        drainage_condition: "poor"
+      },
+      {
+        id: "baseline_calm",
+        name: "Normal / Baseline Calm Conditions",
+        location_name: "Raichur Campus",
+        latitude: 16.2160,
+        longitude: 77.3566,
+        hazard_focus: "compound",
+        rainfall_24h_mm: 5.0,
+        wind_speed_kmh: 15.0,
+        pressure_hpa: 1012.0,
+        river_gauge_above_danger_m: -2.5,
+        distance_to_coast_km: 360.0,
+        settlement_type: "urban",
+        drainage_condition: "good"
+      }
+    ]
+  };
+}
+
+async function runDisasterSimulation(simInput) {
+  if (!USE_MOCK) {
+    return requestApi("/api/v1/simulation/simulate", {
+      method: "POST",
+      body: JSON.stringify(simInput)
+    });
+  }
+  const rain = Number(simInput.rainfall_24h_mm || 0);
+  const wind = Number(simInput.wind_speed_kmh || 0);
+  const gauge = Number(simInput.river_gauge_above_danger_m || 0);
+  const temp = Number(simInput.temperature_c || 30);
+  const floodRisk = Math.min(100, Math.max(0, (rain / 2.5) + (gauge * 20)));
+  const cycloneRisk = Math.min(100, Math.max(0, (wind / 1.5)));
+  const heatwaveRisk = temp >= 40 ? Math.min(100, (temp - 35) * 8) : 5;
+  const landslideRisk = rain >= 100 ? Math.min(100, rain * 0.25) : 4;
+  const dominant = cycloneRisk >= floodRisk ? (cycloneRisk >= heatwaveRisk ? "cyclone" : "heatwave") : (floodRisk >= heatwaveRisk ? "flood" : "heatwave");
+  const ranked = [cycloneRisk, floodRisk, heatwaveRisk, landslideRisk].sort((a, b) => b - a);
+  const combined = Math.min(100, ranked[0] * 0.75 + ranked[1] * 0.25);
+  const safety = Math.max(0, Math.min(100, 100 - combined));
+  const level = combined >= 75 ? "Critical" : (combined >= 50 ? "High" : (combined >= 25 ? "Moderate" : "Low"));
+  return {
+    scenario_name: simInput.scenario_name || "Custom Simulation",
+    location: { name: simInput.location_name || "Target Area", latitude: simInput.latitude, longitude: simInput.longitude },
+    inputs: simInput,
+    safety_score: Math.round(safety * 10) / 10,
+    combined_risk_score: Math.round(combined * 10) / 10,
+    risk_level: level,
+    dominant_hazard: dominant,
+    hazard_scores: {
+      cyclone_risk: Math.round(cycloneRisk * 10) / 10,
+      flood_risk: Math.round(floodRisk * 10) / 10,
+      heatwave_risk: Math.round(heatwaveRisk * 10) / 10,
+      landslide_risk: Math.round(landslideRisk * 10) / 10
+    },
+    evacuation_urgency: level === "Critical" ? "IMMEDIATE EVACUATION REQUIRED" : (level === "High" ? "EVACUATION STANDBY / PREPARE" : "MONITOR"),
+    advisory: `Simulated ${dominant.toUpperCase()} conditions. SafetyScore: ${Math.round(safety)}.`,
+    action_items: [
+      "Review automated emergency early warning protocols",
+      "Inspect high-water barriers and storm drainage",
+      "Follow local disaster management authority advisories"
+    ],
+    automated_notification_triggered: level === "High" || level === "Critical",
+    authority_approval_required: false
+  };
+}
+
 if (typeof module !== "undefined") {
   module.exports = {
+    USE_MOCK,
+    loginOrRegister, loginWithGoogle, continueAsGuest, getSession, clearSession,
+    getSavedLocation, getLocations, getIndiaBoundaries, getIndiaOutline, searchIndianLocation,
     getActiveAlert, getSafetyScore, getWeather, getNews, getRiskZones,
-    getLiveData, getProfile, saveProfile
+    getLiveData, getCycloneTrack, getProfile, saveProfile, sendSupportMessage,
+    getActiveSimulation, setActiveSimulation, clearActiveSimulation,
+    getSimulationPresets, runDisasterSimulation
   };
 }

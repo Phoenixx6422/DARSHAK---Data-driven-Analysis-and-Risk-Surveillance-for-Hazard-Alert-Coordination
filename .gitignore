@@ -1,2 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+*.egg-info/
+venv/
+.venv/
+
+# Node / Frontend
 node_modules/
 coverage/
+frontend/node_modules/
+frontend/.pytest_cache/
+
+# Runtime SQLite DB & local audit logs
+backend/data/*.db
+backend/data/*.json
+
+# IDE / OS
+.vscode/
+.DS_Store
+Thumbs.db
