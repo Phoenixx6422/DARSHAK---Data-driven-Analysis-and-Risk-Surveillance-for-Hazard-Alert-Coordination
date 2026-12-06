@@ -26,7 +26,8 @@ svg { width: 18px; height: 18px; stroke-width: 1.8; }
 .brand-mark:hover .compass-mark { transform: scale(1.06) rotate(12deg); box-shadow: 0 6px 14px rgba(40,116,232,.32); }
 .compass-mark { width: 38px; height: 38px; display: grid; place-items: center; color: white; border-radius: 50%; background: linear-gradient(145deg, #317ff0, #165bc6); box-shadow: 0 4px 10px rgba(40,116,232,.23); transition: transform .28s cubic-bezier(.22,1,.36,1), box-shadow .28s ease; }
 .compass-mark svg { width: 19px; height: 19px; }
-.brand-name { font: 800 20px var(--heading); letter-spacing: -.8px; }
+.brand-name { font: 900 21px var(--heading); font-weight: 900; letter-spacing: -.5px; }
+.brand-name strong, .login-brand strong { font-weight: 900; }
 .brand-name span { color: var(--blue); }
 .topbar-search { width: min(460px, 42vw); height: 40px; margin-left: auto; margin-right: auto; padding: 0 12px; display: flex; align-items: center; gap: 9px; color: #a0aaba; background: #f5f7fa; border: 1px solid #eef1f5; border-radius: 10px; transition: border-color .2s ease, background .2s ease, box-shadow .2s ease; }
 .topbar-search:focus-within { border-color: #9dc2ff; background: white; box-shadow: 0 0 0 3px rgba(40,116,232,.08); }
@@ -382,7 +383,7 @@ h1, h2 { font-family: var(--heading); letter-spacing: -.4px; }
 .login-shell { min-height: 100vh; display: grid; grid-template-columns: minmax(380px, 56%) 1fr; }
 .login-visual { position: relative; overflow: hidden; display: flex; flex-direction: column; padding: 38px 54px; color: white; background: linear-gradient(145deg, #10253d 0%, #173f60 58%, #1d5d74 100%); }
 .login-visual::before { content: ""; position: absolute; width: 520px; height: 520px; left: -210px; bottom: -300px; border: 1px solid rgba(163,220,235,.16); border-radius: 50%; box-shadow: 0 0 0 70px rgba(163,220,235,.035), 0 0 0 140px rgba(163,220,235,.025); }
-.login-brand { display: flex; align-items: center; gap: 11px; font: 800 21px var(--heading); }
+.login-brand { display: flex; align-items: center; gap: 11px; font: 900 22px var(--heading); font-weight: 900; }
 .login-brand .compass-mark { width: 40px; height: 40px; }
 .login-brand > span:last-child span { color: #70b3cf; }
 .login-visual-copy { position: relative; z-index: 3; margin: auto 0; max-width: 480px; text-shadow: 0 2px 16px rgba(10, 26, 46, .55); }
@@ -837,6 +838,19 @@ html, body {
 .bubble-pill.is-tectonic.is-active {
   background: rgba(220, 38, 38, 0.86);
   color: #ffffff;
+}
+.bubble-pill.is-satellite.is-active, #toggle-satellite-btn.is-active, #mini-map-satellite-btn.is-active {
+  background: rgba(14, 116, 144, 0.9);
+  color: #ffffff;
+  border-color: rgba(14, 116, 144, 0.9);
+}
+#mini-map-satellite-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
 }
 .bubble-sep {
   width: 1px;

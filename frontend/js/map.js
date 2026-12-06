@@ -34,6 +34,12 @@
   let indiaStateLayer;
   let tectonicLayer = null;
   let tectonicVisible = false;
+  let tectonicInControl = false;
+  let satelliteMode = false;
+  let grayBaseLayer = null;
+  let grayLabelsLayer = null;
+  let satelliteBaseLayer = null;
+  let satelliteLabelsLayer = null;
   let mapLayerControl;
   let locationWasSearched = false;
   const layerCache = {};
@@ -412,6 +418,40 @@
     return tectonicLayer;
   }
 
+  function setSatelliteMode(enabled, skipBaseSwap = false) {
+    satelliteMode = Boolean(enabled);
+    if (map && grayBaseLayer && satelliteBaseLayer && !skipBaseSwap) {
+      if (satelliteMode) {
+        if (map.hasLayer(grayBaseLayer)) map.removeLayer(grayBaseLayer);
+        if (!map.hasLayer(satelliteBaseLayer)) satelliteBaseLayer.addTo(map);
+      } else {
+        if (map.hasLayer(satelliteBaseLayer)) map.removeLayer(satelliteBaseLayer);
+        if (!map.hasLayer(grayBaseLayer)) grayBaseLayer.addTo(map);
+      }
+    }
+    if (map && grayLabelsLayer && satelliteLabelsLayer) {
+      if (satelliteMode) {
+        if (map.hasLayer(grayLabelsLayer)) map.removeLayer(grayLabelsLayer);
+        if (!map.hasLayer(satelliteLabelsLayer)) satelliteLabelsLayer.addTo(map);
+      } else {
+        if (map.hasLayer(satelliteLabelsLayer)) map.removeLayer(satelliteLabelsLayer);
+        if (!map.hasLayer(grayLabelsLayer)) grayLabelsLayer.addTo(map);
+      }
+    }
+    if (indiaStateLayer && typeof indiaStateLayer.setStyle === "function") {
+      indiaStateLayer.setStyle({ fillOpacity: satelliteMode ? 0.02 : 0.12 });
+    }
+    const satBtn = document.getElementById("toggle-satellite-btn");
+    if (satBtn) {
+      satBtn.classList.toggle("is-active", satelliteMode);
+      satBtn.setAttribute("aria-pressed", String(satelliteMode));
+    }
+    document.querySelectorAll("[data-bubble-satellite]").forEach(el => {
+      el.classList.toggle("is-active", satelliteMode);
+      el.setAttribute("aria-pressed", String(satelliteMode));
+    });
+  }
+
   function setTectonicVisible(visible) {
     tectonicVisible = Boolean(visible);
     const layer = buildTectonicOverlay();
@@ -666,7 +706,7 @@
     }
   }
 
-  const TECTONIC_ALLOWED_LAYERS = new Set(["Risk Zones", "Earthquake"]);
+  const TECTONIC_ALLOWED_LAYERS = new Set(["Earthquake"]);
 
   async function updateActiveLayer(name) {
     const resolvedName = layerDefinitions.some(l => l.name === name) ? name : "Risk Zones";
@@ -709,11 +749,21 @@
     const tectonicAllowed = TECTONIC_ALLOWED_LAYERS.has(resolvedName);
     const toolbarTectonicBtn = document.getElementById("toggle-tectonic-btn");
     if (toolbarTectonicBtn) toolbarTectonicBtn.hidden = !tectonicAllowed;
-    document.querySelectorAll("[data-bubble-tectonic], .bubble-sep").forEach(el => {
+    document.querySelectorAll("[data-bubble-tectonic], [data-tectonic-sep]").forEach(el => {
       el.hidden = !tectonicAllowed;
     });
+    if (mapLayerControl) {
+      const tecOverlay = buildTectonicOverlay();
+      if (tectonicAllowed && !tectonicInControl && typeof mapLayerControl.addOverlay === "function") {
+        mapLayerControl.addOverlay(tecOverlay, "Seismic & Tectonic Plates");
+        tectonicInControl = true;
+      } else if (!tectonicAllowed && tectonicInControl && typeof mapLayerControl.removeLayer === "function") {
+        mapLayerControl.removeLayer(tecOverlay);
+        tectonicInControl = false;
+      }
+    }
     if (!tectonicAllowed) setTectonicVisible(false);
-    else if (resolvedName === "Earthquake") setTectonicVisible(true);
+    else setTectonicVisible(true);
     if (window.history && window.history.replaceState) {
       const nextUrl = new URL(window.location.href);
       if (resolvedName === "Risk Zones") nextUrl.searchParams.delete("layer");
@@ -799,11 +849,17 @@
           `<button type="button" class="bubble-pill ${layer.name === currentLayer ? "is-active" : ""}" data-layer="${escapeLocalHtml(layer.name)}" aria-pressed="${layer.name === currentLayer}"><i data-lucide="${layer.icon}"></i><span>${escapeLocalHtml(layer.label === "General Live Map" ? "Hazard Map" : layer.label)}</span></button>`
         ).join("") +
         `<span class="bubble-sep" aria-hidden="true"></span>` +
-        `<button type="button" class="bubble-pill is-tectonic ${tectonicVisible ? "is-active" : ""}" data-bubble-tectonic="true" aria-pressed="${tectonicVisible}"><i data-lucide="layers"></i><span>Tectonic Plates</span></button>`;
+        `<button type="button" class="bubble-pill is-satellite ${satelliteMode ? "is-active" : ""}" data-bubble-satellite="true" aria-pressed="${satelliteMode}"><i data-lucide="satellite"></i><span>Satellite</span></button>` +
+        `<span class="bubble-sep" data-tectonic-sep="true" ${TECTONIC_ALLOWED_LAYERS.has(currentLayer) ? "" : "hidden"} aria-hidden="true"></span>` +
+        `<button type="button" class="bubble-pill is-tectonic ${tectonicVisible ? "is-active" : ""}" data-bubble-tectonic="true" ${TECTONIC_ALLOWED_LAYERS.has(currentLayer) ? "" : "hidden"} aria-pressed="${tectonicVisible}"><i data-lucide="layers"></i><span>Seismic Plates</span></button>`;
       bubble.addEventListener("click", event => {
         const layerBtn = event.target.closest("button[data-layer]");
         if (layerBtn) {
           updateActiveLayer(layerBtn.dataset.layer);
+          return;
+        }
+        if (event.target.closest("[data-bubble-satellite]")) {
+          setSatelliteMode(!satelliteMode);
           return;
         }
         if (event.target.closest("[data-bubble-tectonic]")) {
@@ -970,14 +1026,22 @@
       maxBoundsViscosity: 1
     }).setView([21.5, 81.5], 4.5);
 
-    const grayBase = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
+    grayBaseLayer = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
       maxZoom: 16,
       attribution: "Tiles &copy; Esri — Sources: Esri, HERE, Garmin, FAO, NOAA, USGS, EPA, NPS"
     }).addTo(map);
-    const grayLabels = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}", {
+    grayLabelsLayer = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}", {
       maxZoom: 16,
       attribution: "Labels &copy; Esri"
     }).addTo(map);
+    satelliteBaseLayer = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+      maxZoom: 18,
+      attribution: "Satellite &copy; Esri, Maxar, Earthstar Geographics, GIS User Community"
+    });
+    satelliteLabelsLayer = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", {
+      maxZoom: 18,
+      attribution: "Labels &copy; Esri"
+    });
 
     map.attributionControl.addAttribution('India boundaries &copy; <a href="https://www.geoboundaries.org/">geoBoundaries</a> / DataMeet (CC BY 2.5 IN)');
     map.attributionControl.addAttribution('Place search &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>');
@@ -992,12 +1056,22 @@
     map.createPane("cycloneTrackPane");
     map.getPane("cycloneTrackPane").style.zIndex = 440;
 
-    mapLayerControl = L.control.layers({ "Esri Gray Canvas": grayBase }, {
-      "Place labels": grayLabels
+    mapLayerControl = L.control.layers({
+      "Street Map (Gray)": grayBaseLayer,
+      "Satellite Imagery": satelliteBaseLayer
+    }, {
+      "Place labels": grayLabelsLayer
     }, {
       position: "topright",
       collapsed: true
     }).addTo(map);
+
+    if (typeof map.on === "function") {
+      map.on("baselayerchange", ev => {
+        const isSat = ev && ev.layer === satelliteBaseLayer;
+        setSatelliteMode(isSat, true);
+      });
+    }
     L.control.zoom({ position: "topright" }).addTo(map);
 
     if ("ResizeObserver" in window) {
@@ -1022,12 +1096,13 @@
     }
 
     await addSavedLocationPathway();
-    if (mapLayerControl && typeof mapLayerControl.addOverlay === "function") {
-      mapLayerControl.addOverlay(buildTectonicOverlay(), "Tectonic Plates & Seismic Zones");
-    }
     const tectonicBtn = document.getElementById("toggle-tectonic-btn");
     if (tectonicBtn) {
       tectonicBtn.addEventListener("click", () => setTectonicVisible(!tectonicVisible));
+    }
+    const satelliteBtn = document.getElementById("toggle-satellite-btn");
+    if (satelliteBtn) {
+      satelliteBtn.addEventListener("click", () => setSatelliteMode(!satelliteMode));
     }
     if (typeof map.on === "function") {
       map.on("click", async e => {

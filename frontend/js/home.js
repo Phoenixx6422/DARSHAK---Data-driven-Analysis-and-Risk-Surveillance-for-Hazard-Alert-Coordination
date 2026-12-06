@@ -665,14 +665,42 @@ function initializeMiniMap(initialProfile) {
     maxBoundsViscosity: 1
   }).setView([22.8, 79.5], 4);
 
-  L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
+  const miniStreet = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
     maxZoom: 16,
     attribution: "Tiles &copy; Esri"
   }).addTo(map);
-  L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}", {
+  const miniStreetLabels = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}", {
     maxZoom: 16,
     attribution: "Labels &copy; Esri"
   }).addTo(map);
+  const miniSat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+    maxZoom: 18,
+    attribution: "Satellite &copy; Esri, Maxar"
+  });
+  const miniSatLabels = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", {
+    maxZoom: 18,
+    attribution: "Labels &copy; Esri"
+  });
+  const miniSatBtn = document.getElementById("mini-map-satellite-btn");
+  let miniSatActive = false;
+  if (miniSatBtn) {
+    miniSatBtn.addEventListener("click", () => {
+      miniSatActive = !miniSatActive;
+      if (miniSatActive) {
+        map.removeLayer(miniStreet);
+        map.removeLayer(miniStreetLabels);
+        miniSat.addTo(map);
+        miniSatLabels.addTo(map);
+      } else {
+        map.removeLayer(miniSat);
+        map.removeLayer(miniSatLabels);
+        miniStreet.addTo(map);
+        miniStreetLabels.addTo(map);
+      }
+      miniSatBtn.classList.toggle("is-active", miniSatActive);
+      miniSatBtn.setAttribute("aria-pressed", String(miniSatActive));
+    });
+  }
   L.control.zoom({ position: "topright" }).addTo(map);
   map.createPane("indiaBoundaries");
   map.getPane("indiaBoundaries").style.zIndex = 390;
@@ -832,7 +860,7 @@ function initializeHeroMapIntro(mapApi, initialLoc) {
     hud.style.display = "flex";
     hud.style.opacity = "1";
     const pill = hud.querySelector(".intro-hud-pill");
-    if (pill) pill.innerHTML = '<span class="pulse-dot"></span> Darshac Earth · Zooming out to India overview';
+    if (pill) pill.innerHTML = '<span class="pulse-dot"></span> <strong>DARSHAK</strong> Earth · Zooming out to India overview';
   }
   stage.style.top = `${topOffset}px`;
   stage.style.left = "20px";

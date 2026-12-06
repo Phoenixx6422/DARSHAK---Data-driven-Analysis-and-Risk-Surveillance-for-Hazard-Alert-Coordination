@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f8fc">
-  <title>Risk Map · DARSHak</title>
+  <title>Risk Map · DARSHAK</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://unpkg.com" crossorigin>
@@ -41,8 +41,11 @@
           <button type="button" id="map-reset-realtime-btn" class="button" style="display: none; padding: 6px 12px; background: #059669; color: #fff; border: none; border-radius: 8px; font-size: 0.82rem; font-weight: 600; cursor: pointer; align-items: center; gap: 5px;">
             <i data-lucide="rotate-ccw"></i> Go Back to Real-Time Data
           </button>
-          <button type="button" id="toggle-tectonic-btn" class="button button-white" aria-pressed="false" title="Toggle Indian Tectonic Plates & BIS Seismic Zones">
-            <i data-lucide="layers"></i> Tectonic &amp; Seismic
+          <button type="button" id="toggle-satellite-btn" class="button button-white" aria-pressed="false" title="Toggle Satellite Imagery">
+            <i data-lucide="satellite"></i> Satellite
+          </button>
+          <button type="button" id="toggle-tectonic-btn" class="button button-white" hidden aria-pressed="false" title="Toggle Indian Seismic &amp; Tectonic Plates">
+            <i data-lucide="layers"></i> Seismic Plates
           </button>
           <span class="simulated-badge"><span></span> Live API Data</span>
           <div class="layers-menu-wrap">

@@ -45,7 +45,7 @@
   header.innerHTML = `
     <header class="topbar glass-topbar">
       <button class="mobile-menu-button icon-button" id="mobile-menu-button" aria-label="Toggle navigation"><i data-lucide="menu"></i></button>
-      <a class="brand-mark" href="index.html" aria-label="Darshac home"><span class="compass-mark"><i data-lucide="radar"></i></span><span class="brand-name">Darsh<span>ac</span></span></a>
+      <a class="brand-mark" href="index.html" aria-label="DARSHAK home"><span class="compass-mark"><i data-lucide="radar"></i></span><span class="brand-name"><strong>DARSH<span>AK</span></strong></span></a>
       <div class="topbar-search">
         <i data-lucide="search"></i><input id="location-search" type="search" placeholder="Search a place in India..." autocomplete="off" aria-label="Search a place in India">
         <kbd>↵</kbd>
