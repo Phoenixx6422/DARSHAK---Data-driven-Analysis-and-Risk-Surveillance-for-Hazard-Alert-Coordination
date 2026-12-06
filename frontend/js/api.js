@@ -709,6 +709,79 @@ async function runDisasterSimulation(simInput) {
   };
 }
 
+async function getGovtAlerts() {
+  if (!USE_MOCK) return requestApi("/govt/alerts");
+  return {
+    source: "Government of India (NDMA SACHET & PIB India — Demo Snapshot)",
+    fetched_at: new Date().toISOString(),
+    sachet_alerts: [
+      {
+        disaster_type: "Coastal Weather Watch",
+        area: "Coastal Districts, India",
+        severity: "ALERT",
+        severity_level: "Likely",
+        severity_color: "orange",
+        authority: "NDMA SACHET (Demo)",
+        effective_from: "Active Demo Window",
+        url: "https://sachet.ndma.gov.in/"
+      }
+    ],
+    pib_releases: [
+      { title: "NDMA & IMD Coordinated Early Warning Dissemination Bulletin", link: "https://pib.gov.in/", source: "PIB India (Demo)" }
+    ]
+  };
+}
+
+async function getFloodAnalysis() {
+  if (!USE_MOCK) return requestApi("/flood/analysis");
+  return {
+    source: "Open-Meteo GloFAS & Precipitation (Demo Snapshot)",
+    updated_at: new Date().toISOString(),
+    summary: { total_basins: 4, sensitive_basins: 2, safe_basins: 2, max_flood_risk: 78 },
+    zones: [
+      { name: "Assam · Brahmaputra Basin", lat: 26.40, lng: 92.40, flood_risk_score: 78, safety_score: 22, level: "Highly Sensitive", color: "#dc2626", river_discharge_m3s: 19200, danger_discharge_m3s: 18000, rainfall_24h_mm: 95, condition: "Heavy rain" },
+      { name: "Bihar · Kosi River Basin", lat: 25.90, lng: 86.80, flood_risk_score: 58, safety_score: 42, level: "High", color: "#f97316", river_discharge_m3s: 3100, danger_discharge_m3s: 3500, rainfall_24h_mm: 64, condition: "Moderate rain" },
+      { name: "Karnataka · Krishna (Raichur)", lat: 16.22, lng: 77.36, flood_risk_score: 14, safety_score: 86, level: "Safe", color: "#16a34a", river_discharge_m3s: 210, danger_discharge_m3s: 1500, rainfall_24h_mm: 2, condition: "Clear sky" },
+      { name: "Delhi · Yamuna Floodplain", lat: 28.61, lng: 77.23, flood_risk_score: 18, safety_score: 82, level: "Safe", color: "#16a34a", river_discharge_m3s: 180, danger_discharge_m3s: 950, rainfall_24h_mm: 0, condition: "Mainly clear" }
+    ]
+  };
+}
+
+async function getLandslideAnalysis() {
+  if (!USE_MOCK) return requestApi("/landslide/analysis");
+  return {
+    source: "GSI Susceptibility + Live Precipitation (Demo Snapshot)",
+    updated_at: new Date().toISOString(),
+    summary: { total_zones: 4, sensitive_zones: 2, safe_zones: 2, max_landslide_risk: 81 },
+    zones: [
+      { name: "Uttarakhand · Chamoli / Joshimath", lat: 30.55, lng: 79.56, landslide_risk_score: 81, safety_score: 19, level: "Highly Sensitive", color: "#dc2626", slope_deg: 32, rainfall_24h_mm: 88, humidity_pct: 91, condition: "Heavy rain" },
+      { name: "Kerala · Wayanad Ghats", lat: 11.68, lng: 76.13, landslide_risk_score: 62, safety_score: 38, level: "High", color: "#f97316", slope_deg: 23, rainfall_24h_mm: 68, humidity_pct: 89, condition: "Moderate rain" },
+      { name: "Karnataka · Raichur Plains (Safe)", lat: 16.22, lng: 77.36, landslide_risk_score: 6, safety_score: 94, level: "Safe", color: "#16a34a", slope_deg: 3, rainfall_24h_mm: 0, humidity_pct: 52, condition: "Clear sky" },
+      { name: "UP · Lucknow Plains (Safe)", lat: 26.85, lng: 80.95, landslide_risk_score: 5, safety_score: 95, level: "Safe", color: "#16a34a", slope_deg: 2, rainfall_24h_mm: 0, humidity_pct: 49, condition: "Clear sky" }
+    ]
+  };
+}
+
+async function getEarthquakeAnalysis() {
+  if (!USE_MOCK) return requestApi("/earthquake/analysis");
+  return {
+    source: "USGS India Seismic Catalog (Demo Snapshot)",
+    updated_at: new Date().toISOString(),
+    catalog_stats: { total_events_365d: 120, recent_30d_events: 8, max_magnitude_365d: 5.4 },
+    scientific_note: "Connect live backend or Netlify site for live USGS rolling 365-day earthquake verification.",
+    backtest: {
+      windows_evaluated: 110, warnings_issued: 18, true_positives: 11, false_alarms: 7, missed_events: 5, true_negatives: 87,
+      precision_pct: 61.1, recall_hit_rate_pct: 68.8, overall_accuracy_pct: 89.1,
+      recent_verifications: []
+    },
+    regions: [
+      { name: "Assam & Arunachal (Zone V)", lat: 26.8, lng: 93.2, bis_zone: 5, events_30d: 3, max_mag_30d: 4.3, events_365d: 32, max_mag_365d: 5.4, hazard_score: 76, m45_prob_30d_pct: 64.6, level: "Highly Sensitive", color: "#dc2626" },
+      { name: "Deccan Shield · Raichur (Zone II)", lat: 16.2, lng: 77.4, bis_zone: 2, events_30d: 0, max_mag_30d: 0, events_365d: 0, max_mag_365d: 0, hazard_score: 5, m45_prob_30d_pct: 4.3, level: "Safe", color: "#16a34a" }
+    ],
+    recent_earthquakes: []
+  };
+}
+
 if (typeof module !== "undefined") {
   module.exports = {
     USE_MOCK,
@@ -717,6 +790,7 @@ if (typeof module !== "undefined") {
     getActiveAlert, getSafetyScore, getWeather, getNews, getRiskZones,
     getLiveData, getCycloneTrack, getProfile, saveProfile, sendSupportMessage,
     getActiveSimulation, setActiveSimulation, clearActiveSimulation,
-    getSimulationPresets, runDisasterSimulation
+    getSimulationPresets, runDisasterSimulation,
+    getGovtAlerts, getFloodAnalysis, getLandslideAnalysis, getEarthquakeAnalysis
   };
 }

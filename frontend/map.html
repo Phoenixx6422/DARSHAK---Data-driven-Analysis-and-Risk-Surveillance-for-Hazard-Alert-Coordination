@@ -29,10 +29,13 @@
     <aside id="app-sidebar"></aside>
     <main class="map-page-content">
       <div class="map-toolbar">
-        <div class="map-title"><p class="eyebrow">LIVE REGIONAL VIEW</p><h1>Risk Map</h1></div>
+        <div class="map-title">
+          <p class="eyebrow" id="map-mode-eyebrow">CURRENT LIVE API TELEMETRY ONLY</p>
+          <h1 id="map-page-heading">Risk Map</h1>
+        </div>
         <div class="map-toolbar-actions">
           <form id="map-eval-form" style="display: flex; align-items: center; gap: 6px;">
-            <input type="text" id="map-eval-input" placeholder="Coordinates or City (e.g. 16.2, 77.3)" style="padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.85rem; width: 210px;">
+            <input type="text" id="map-eval-input" placeholder="Coordinates or City (e.g. 16.2, 77.3)" style="padding: 6px 10px; border: 1px solid rgba(148,163,184,.45); border-radius: 8px; font-size: 0.85rem; width: 210px; background: rgba(255,255,255,.78);">
             <button type="submit" class="button button-white" style="padding: 6px 12px; font-size: 0.85rem;"><i data-lucide="crosshair"></i> Pin</button>
           </form>
           <button type="button" id="map-reset-realtime-btn" class="button" style="display: none; padding: 6px 12px; background: #059669; color: #fff; border: none; border-radius: 8px; font-size: 0.82rem; font-weight: 600; cursor: pointer; align-items: center; gap: 5px;">
@@ -45,22 +48,32 @@
           </div>
         </div>
       </div>
+
+      <div id="map-horizontal-layers" class="map-horizontal-layers" aria-label="Hazard and Map Layer Switcher"></div>
+
       <div class="map-canvas-wrap">
-        <div id="risk-map" class="risk-map" aria-label="Interactive India-focused demo risk map"></div>
-        <div class="map-legend floating-legend" aria-label="Risk level legend">
-          <span><i class="legend-dot low"></i>Low</span><span><i class="legend-dot moderate"></i>Moderate</span><span><i class="legend-dot high"></i>High</span><span><i class="legend-dot critical"></i>Critical</span>
+        <div id="risk-map" class="risk-map" aria-label="Interactive India-focused live hazard risk map"></div>
+        <div id="map-legend" class="map-legend floating-legend" aria-label="Risk level legend">
+          <span><i class="legend-dot low"></i>Safe / Low</span>
+          <span><i class="legend-dot moderate"></i>Moderate</span>
+          <span><i class="legend-dot high"></i>High / Sensitive</span>
+          <span><i class="legend-dot critical"></i>Critical / Highly Sensitive</span>
         </div>
         <div id="map-layer-label" class="map-layer-label"><i data-lucide="map"></i><span>Risk Zones</span></div>
       </div>
+
       <section class="card live-data-card">
         <div class="live-data-heading">
           <div><p class="eyebrow">CURRENT CONDITIONS</p><h2>Live Data: <span id="live-layer-name">Risk Zones</span></h2></div>
-          <span class="updated-pill"><i data-lucide="clock-3"></i> Updated <span id="live-updated">3 hours ago</span></span>
+          <span class="updated-pill"><i data-lucide="clock-3"></i> Updated <span id="live-updated">Live</span></span>
         </div>
         <div id="live-data-content" class="live-data-grid"></div>
         <div id="live-extra" class="live-extra"></div>
-        <p class="disclaimer"><i data-lucide="info"></i> Risk estimates are model-based and uncertain; follow official guidance.</p>
+        <p class="disclaimer"><i data-lucide="info"></i> General map layers reflect current real-time API feeds only; follow official NDMA/IMD guidance.</p>
       </section>
+
+      <section id="hazard-analysis-panel" class="card hazard-analysis-panel" hidden></section>
+
       <p id="map-error" class="inline-error" hidden></p>
     </main>
   </div>

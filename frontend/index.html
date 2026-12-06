@@ -109,9 +109,23 @@
       <section class="card map-card">
         <div class="section-title">
           <div><p class="eyebrow">REGIONAL OUTLOOK</p><h2>Mini Map</h2></div>
-          <a class="text-link" href="map.html">View Full Map <i data-lucide="arrow-right"></i></a>
+          <div class="map-card-links">
+            <a class="chip-link" href="map.html?layer=Rainfall">Precipitation</a>
+            <a class="chip-link" href="map.html?layer=Flood">Flood Risk</a>
+            <a class="chip-link" href="map.html?layer=Landslide">Landslide</a>
+            <a class="chip-link" href="map.html?layer=Earthquake">Earthquake</a>
+            <a class="text-link" href="map.html">View Full Map <i data-lucide="arrow-right"></i></a>
+          </div>
         </div>
-        <div id="mini-map" class="mini-map" aria-label="India-focused demo risk map"></div>
+        <div id="mini-map-slot" class="mini-map-slot">
+          <div id="mini-map-stage" class="mini-map-stage">
+            <div id="intro-hud" class="intro-map-hud" hidden>
+              <span class="intro-hud-pill"><span class="pulse-dot"></span> Live India Surveillance Overview · Minimizing to dashboard</span>
+              <button type="button" id="skip-intro-btn" class="intro-skip-btn">Skip Intro →</button>
+            </div>
+            <div id="mini-map" class="mini-map" aria-label="India-focused live risk map"></div>
+          </div>
+        </div>
         <div class="map-legend" aria-label="Risk level legend">
           <span><i class="legend-dot low"></i>Low</span><span><i class="legend-dot moderate"></i>Moderate</span><span><i class="legend-dot high"></i>High</span><span><i class="legend-dot critical"></i>Critical</span>
         </div>
@@ -123,6 +137,22 @@
           <a class="text-link" href="news.html">View All <i data-lucide="arrow-right"></i></a>
         </div>
         <div id="recent-news-list" class="news-list compact-list"><div class="loading-state">Loading latest updates…</div></div>
+      </section>
+
+      <section class="card govt-feed-card" id="govt-feed-section">
+        <div class="section-title">
+          <div>
+            <p class="eyebrow">OFFICIAL INDIAN GOVERNMENT SOURCES · LIVE</p>
+            <h2>Government Disaster &amp; Press Bulletins</h2>
+          </div>
+          <div class="govt-tabs" role="tablist" aria-label="Official Government Feeds">
+            <button type="button" class="govt-tab-btn is-active" data-govt-tab="sachet" role="tab" aria-selected="true">NDMA SACHET (sachet.ndma.gov.in)</button>
+            <button type="button" class="govt-tab-btn" data-govt-tab="pib" role="tab" aria-selected="false">PIB India (pib.gov.in)</button>
+          </div>
+        </div>
+        <div id="govt-feed-body" class="govt-feed-body">
+          <div class="loading-state">Fetching official advisories from Government of India portals…</div>
+        </div>
       </section>
       <p class="disclaimer"><i data-lucide="info"></i> Risk estimates are model-based and uncertain; follow official guidance.</p>
     </main>

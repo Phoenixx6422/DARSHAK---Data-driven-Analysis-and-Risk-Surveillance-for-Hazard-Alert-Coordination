@@ -8,6 +8,7 @@ from hazard_cyclone import assess_risk as assess_cyclone_risk
 from hazard_flood import assess_risk as assess_flood_risk
 from hazard_heatwave import assess_risk as assess_heatwave_risk
 from hazard_landslide import assess_risk as assess_landslide_risk
+from hazard_earthquake import assess_risk as assess_earthquake_risk
 
 
 def _map_combined_risk_to_level(risk_score: float) -> str:
@@ -29,14 +30,16 @@ def assess_location_risk(
     active_storms_source: Optional[Dict[str, Any] | Path | str] = None,
     active_gauges_source: Optional[Dict[str, Any] | Path | str] = None,
     weather_obs: Optional[Dict[str, Any]] = None,
+    seismic_obs: Optional[Dict[str, Any]] = None,
     cyclone_model_path: Optional[Path | str] = None,
     flood_model_path: Optional[Path | str] = None,
     heatwave_model_path: Optional[Path | str] = None,
     landslide_model_path: Optional[Path | str] = None,
+    earthquake_model_path: Optional[Path | str] = None,
 ) -> dict:
     """
     Assess multi-hazard risk for a geographic location by combining Cyclone, Flood,
-    Heatwave, and Landslide ML pipelines.
+    Heatwave, Landslide, and Earthquake ML pipelines.
     Computes SafetyScore = 100 - combined_risk, and triggers automated alerts if risk >= 50 (High/Critical).
     Zero Disaster Management Authority approval or human intervention is involved.
     """
@@ -98,11 +101,25 @@ def assess_location_risk(
             "limitations": [f"Landslide model unavailable: {e}"],
         }
 
+    # 5. Earthquake hazard assessment
+    eq_kwargs = {"seismic_obs": seismic_obs}
+    if earthquake_model_path:
+        eq_kwargs["model_artifact_path"] = earthquake_model_path
+    try:
+        earthquake_res = assess_earthquake_risk(loc, observation_time, **eq_kwargs)
+    except Exception as e:
+        earthquake_res = {
+            "risk_score": 0.0, "risk_level": "Low", "confidence": 0.5,
+            "key_indicators": {}, "data_source": "unavailable",
+            "limitations": [f"Earthquake model unavailable: {e}"],
+        }
+
     scores = {
         "cyclone": float(cyclone_res.get("risk_score", 0.0)),
         "flood": float(flood_res.get("risk_score", 0.0)),
         "heatwave": float(heatwave_res.get("risk_score", 0.0)),
         "landslide": float(landslide_res.get("risk_score", 0.0)),
+        "earthquake": float(earthquake_res.get("risk_score", 0.0)),
     }
 
     # Combined risk strategy: Dominant hazard weight + strongest secondary boost
@@ -137,6 +154,7 @@ def assess_location_risk(
             "flood": flood_res,
             "heatwave": heatwave_res,
             "landslide": landslide_res,
+            "earthquake": earthquake_res,
         },
         "system_governance": {
             "authority_approval_required": False,
@@ -153,6 +171,7 @@ def get_system_status() -> dict:
             "hazard_flood",
             "hazard_heatwave",
             "hazard_landslide",
+            "hazard_earthquake",
         ],
         "governance": "Fully automated warning generation (No authority intervention required)",
     }

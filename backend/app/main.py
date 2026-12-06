@@ -686,6 +686,30 @@ def get_risk_zones_frontend(type: str = "Risk Zones"):
     return {"zones": realtime_service.fetch_live_risk_zones(), "type": type}
 
 
+@app.get("/govt/alerts")
+def get_govt_alerts_endpoint():
+    """Fetches official Indian Government alerts/releases from NDMA SACHET and PIB India."""
+    return realtime_service.fetch_govt_alerts()
+
+
+@app.get("/flood/analysis")
+def get_flood_analysis_endpoint():
+    """Returns live GloFAS river discharge + precipitation flood risk across India on a Red-Green scale."""
+    return realtime_service.fetch_live_flood_analysis()
+
+
+@app.get("/landslide/analysis")
+def get_landslide_analysis_endpoint():
+    """Returns live terrain susceptibility + rainfall landslide risk across India on a Red-Green scale."""
+    return realtime_service.fetch_live_landslide_analysis()
+
+
+@app.get("/earthquake/analysis")
+def get_earthquake_analysis_endpoint():
+    """Returns USGS India catalog analysis, 30d M>=4.5 probability forecast, and rolling hindcast warning accuracy."""
+    return realtime_service.fetch_earthquake_analysis()
+
+
 from starlette.requests import Request as StarletteRequest
 
 

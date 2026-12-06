@@ -82,6 +82,7 @@ async function initializeHome() {
   const initialLng = savedLoc ? savedLoc.lng : 78.1;
 
   miniMapApi = initializeMiniMap(savedLoc);
+  initializeHeroMapIntro(miniMapApi);
 
   const [alertRes, profileRes, newsRes, scoreRes, weatherRes] = await Promise.allSettled([
     getActiveAlert(),
@@ -180,6 +181,7 @@ async function initializeHome() {
 
   setupLocationEvaluator();
   setupSimulationWizard();
+  initializeGovtFeed();
 
   const existingSim = typeof getActiveSimulation === "function" ? getActiveSimulation() : null;
   if (existingSim) {
@@ -614,6 +616,18 @@ function initializeMiniMap(initialProfile) {
   map.createPane("indiaBoundaryOutline");
   map.getPane("indiaBoundaryOutline").style.zIndex = 391;
 
+  let outlineBounds = null;
+  function invalidateAndFit(isMini = false) {
+    map.invalidateSize({ animate: false });
+    if (outlineBounds) {
+      map.fitBounds(outlineBounds, {
+        padding: isMini ? [8, 8] : [20, 20],
+        maxZoom: isMini ? 4.5 : 5.4,
+        animate: false
+      });
+    }
+  }
+  window.__darshakMiniOutlineSetter = (bounds) => { outlineBounds = bounds; };
   Promise.all([getIndiaBoundaries(), getIndiaOutline()]).then(([boundaries, outline]) => {
     L.geoJSON(boundaries, {
       pane: "indiaBoundaries",
@@ -633,7 +647,8 @@ function initializeMiniMap(initialProfile) {
       pane: "indiaBoundaryOutline",
       style: { color: "#174765", weight: 2.8, opacity: 0.98, fillColor: "#b9d1da", fillOpacity: 0.08 }
     }).addTo(map);
-    map.fitBounds(outlineLayer.getBounds(), { padding: [8, 8], maxZoom: 4.5 });
+    if (window.__darshakMiniOutlineSetter) window.__darshakMiniOutlineSetter(outlineLayer.getBounds());
+    map.fitBounds(outlineLayer.getBounds(), { padding: [8, 8], maxZoom: document.body.classList.contains("intro-map-active") ? 5.4 : 4.5 });
   }).catch(() => {});
 
   Promise.allSettled([getRiskZones("Risk Zones"), getCycloneTrack()]).then(([zoneTask, trackTask]) => {
@@ -678,7 +693,147 @@ function initializeMiniMap(initialProfile) {
 
   if (initialProfile) setUserLocation(initialProfile);
 
-  return { setUserLocation };
+  return { setUserLocation, invalidateAndFit, map };
+}
+
+function initializeHeroMapIntro(mapApi) {
+  const stage = document.getElementById("mini-map-stage");
+  const slot = document.getElementById("mini-map-slot");
+  const hud = document.getElementById("intro-hud");
+  const skipBtn = document.getElementById("skip-intro-btn");
+  if (!stage || !slot || !mapApi) return;
+
+  const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reducedMotion || window.innerWidth < 520) return;
+
+  let finished = false;
+  let morphTimer = null;
+  let endTimer = null;
+  let pumpTimer = null;
+
+  function finishIntro() {
+    if (finished) return;
+    finished = true;
+    window.clearTimeout(morphTimer);
+    window.clearTimeout(endTimer);
+    window.clearInterval(pumpTimer);
+    document.body.classList.remove("intro-map-active", "intro-map-morphing");
+    stage.style.top = "";
+    stage.style.left = "";
+    stage.style.width = "";
+    stage.style.height = "";
+    stage.style.borderRadius = "";
+    if (hud) hud.hidden = true;
+    window.requestAnimationFrame(() => mapApi.invalidateAndFit(true));
+  }
+
+  const topOffset = window.innerWidth <= 760 ? 112 : 126;
+  document.body.classList.add("intro-map-active");
+  if (hud) hud.hidden = false;
+  stage.style.top = `${topOffset}px`;
+  stage.style.left = "20px";
+  stage.style.width = "calc(100vw - 40px)";
+  stage.style.height = `calc(100vh - ${topOffset + 20}px)`;
+  stage.style.borderRadius = "20px";
+  window.setTimeout(() => mapApi.invalidateAndFit(false), 60);
+
+  if (skipBtn) skipBtn.addEventListener("click", finishIntro, { once: true });
+
+  morphTimer = window.setTimeout(() => {
+    if (finished) return;
+    const rect = slot.getBoundingClientRect();
+    document.body.classList.add("intro-map-morphing");
+    stage.style.top = `${Math.max(72, rect.top)}px`;
+    stage.style.left = `${rect.left}px`;
+    stage.style.width = `${rect.width}px`;
+    stage.style.height = `${rect.height}px`;
+    stage.style.borderRadius = "11px";
+    pumpTimer = window.setInterval(() => mapApi.invalidateAndFit(true), 220);
+  }, 2000);
+
+  endTimer = window.setTimeout(finishIntro, 5000);
+}
+
+function initializeGovtFeed() {
+  const container = document.getElementById("govt-feed-body");
+  const tabs = document.querySelectorAll(".govt-tab-btn");
+  if (!container || typeof getGovtAlerts !== "function") return;
+
+  let activeTab = "sachet";
+  let payload = null;
+
+  function renderGovtTab() {
+    if (!payload) return;
+    if (activeTab === "sachet") {
+      const alerts = payload.sachet_alerts || [];
+      if (!alerts.length) {
+        container.innerHTML = `<div class="empty-state">No active NDMA SACHET alerts returned right now. Visit <a class="text-link" href="https://sachet.ndma.gov.in/" target="_blank" rel="noopener">sachet.ndma.gov.in ↗</a></div>`;
+        return;
+      }
+      container.innerHTML = `
+        <div class="govt-source-bar">
+          <span>Source: <strong>NDMA SACHET (sachet.ndma.gov.in)</strong></span>
+          <a class="text-link" href="https://sachet.ndma.gov.in/" target="_blank" rel="noopener">Open Official Portal <i data-lucide="external-link"></i></a>
+        </div>
+        <div class="govt-alert-grid">
+          ${alerts.slice(0, 6).map(item => `
+            <article class="govt-alert-item">
+              <div class="govt-item-top">
+                <span class="govt-sev-pill" style="background:${escapeLocalHtml(item.severity_color || "orange")}">${escapeLocalHtml(item.severity || "ALERT")}</span>
+                <span class="govt-authority">${escapeLocalHtml(item.authority || "NDMA / SDMA")}</span>
+              </div>
+              <h3>${escapeLocalHtml(item.disaster_type || "Advisory")}</h3>
+              <p class="govt-area">${escapeLocalHtml(item.area || "India")}</p>
+              <div class="govt-time">${escapeLocalHtml(item.severity_level || "")} · ${escapeLocalHtml(item.effective_from || "")}</div>
+            </article>
+          `).join("")}
+        </div>`;
+    } else {
+      const releases = payload.pib_releases || [];
+      if (!releases.length) {
+        container.innerHTML = `<div class="empty-state">No PIB India releases available right now. Visit <a class="text-link" href="https://pib.gov.in/" target="_blank" rel="noopener">pib.gov.in ↗</a></div>`;
+        return;
+      }
+      container.innerHTML = `
+        <div class="govt-source-bar">
+          <span>Source: <strong>Press Information Bureau (pib.gov.in)</strong></span>
+          <a class="text-link" href="https://pib.gov.in/" target="_blank" rel="noopener">Open Official Portal <i data-lucide="external-link"></i></a>
+        </div>
+        <div class="govt-pib-list">
+          ${releases.slice(0, 6).map(item => `
+            <a class="govt-pib-item" href="${escapeLocalHtml(item.link || "https://pib.gov.in/")}" target="_blank" rel="noopener">
+              <div>
+                <strong>${escapeLocalHtml(item.title || "Official Government Press Release")}</strong>
+                <span>${escapeLocalHtml(item.source || "PIB India (pib.gov.in)")}</span>
+              </div>
+              <i data-lucide="arrow-up-right"></i>
+            </a>
+          `).join("")}
+        </div>`;
+    }
+    refreshIcons();
+  }
+
+  tabs.forEach(btn => {
+    btn.addEventListener("click", () => {
+      activeTab = btn.dataset.govtTab || "sachet";
+      tabs.forEach(t => {
+        const on = t === btn;
+        t.classList.toggle("is-active", on);
+        t.setAttribute("aria-selected", String(on));
+      });
+      renderGovtTab();
+    });
+  });
+
+  getGovtAlerts()
+    .then(data => {
+      payload = data;
+      renderGovtTab();
+    })
+    .catch(err => {
+      container.innerHTML = `<div class="empty-state">Official Government feed temporarily unavailable (${escapeLocalHtml(err.message)}).</div>`;
+    });
 }
 
 initializeHome().catch(error => showToast(error.message, true));

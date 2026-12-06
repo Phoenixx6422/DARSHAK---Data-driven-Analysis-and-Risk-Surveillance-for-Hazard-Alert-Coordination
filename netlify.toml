@@ -54,6 +54,30 @@
   force = true
 
 [[redirects]]
+  from = "/govt/*"
+  to = "/.netlify/functions/live-api"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/flood/*"
+  to = "/.netlify/functions/live-api"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/landslide/*"
+  to = "/.netlify/functions/live-api"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/earthquake/*"
+  to = "/.netlify/functions/live-api"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/profile"
   to = "/.netlify/functions/live-api"
   status = 200

@@ -1,13 +1,22 @@
 (() => {
   const layerDefinitions = [
-    { name: "Risk Zones", icon: "shield-alert" },
-    { name: "Cyclone", icon: "tornado" },
-    { name: "Rainfall", icon: "cloud-rain" },
-    { name: "Flood", icon: "waves" },
-    { name: "Wind", icon: "wind" },
-    { name: "Pressure", icon: "gauge" }
+    { name: "Risk Zones", label: "General Live Map", icon: "shield-alert" },
+    { name: "Rainfall", label: "Precipitation", icon: "cloud-rain" },
+    { name: "Flood", label: "Flood Risk", icon: "waves" },
+    { name: "Landslide", label: "Landslide", icon: "mountain" },
+    { name: "Earthquake", label: "Earthquake", icon: "activity" },
+    { name: "Cyclone", label: "Cyclone", icon: "tornado" },
+    { name: "Wind", label: "Wind", icon: "wind" },
+    { name: "Pressure", label: "Pressure", icon: "gauge" }
   ];
-  const severityColors = { Low: "#42b77b", Moderate: "#e7c63f", High: "#f18a35", Critical: "#df4b4d" };
+  const severityColors = {
+    Safe: "#16a34a",
+    Low: "#42b77b",
+    Moderate: "#eab308",
+    High: "#f97316",
+    "Highly Sensitive": "#dc2626",
+    Critical: "#dc2626"
+  };
   const nonMetricKeys = ["lastUpdated", "timeline", "note"];
   let map;
   let activeOverlay;
@@ -16,6 +25,9 @@
   let activeLng = 77.356;
   let zones = [];
   let track = null;
+  let floodData = null;
+  let landslideData = null;
+  let earthquakeData = null;
   let activeSim = typeof getActiveSimulation === "function" ? getActiveSimulation() : null;
   let searchMarker;
   let indiaStateLayer;
@@ -42,11 +54,21 @@
     else if (window.lucide) window.lucide.createIcons();
   }
 
-  function createHeatLayer(weights) {
+  function redGreenColor(score) {
+    const s = Number(score) || 0;
+    if (s < 25) return "#16a34a";
+    if (s < 50) return "#eab308";
+    if (s < 75) return "#f97316";
+    return "#dc2626";
+  }
+
+  function createHeatLayer(weights, redGreenScale = false) {
     if (!L.heatLayer) return null;
     return L.heatLayer(weights, {
-      radius: 40, blur: 30, maxZoom: 8, minOpacity: 0.32,
-      gradient: { 0.2: "#44b779", 0.45: "#e8c841", 0.68: "#f18b37", 1: "#df4849" }
+      radius: 40, blur: 30, maxZoom: 8, minOpacity: 0.34,
+      gradient: redGreenScale
+        ? { 0.15: "#16a34a", 0.4: "#eab308", 0.68: "#f97316", 1.0: "#dc2626" }
+        : { 0.2: "#44b779", 0.45: "#e8c841", 0.68: "#f18b37", 1: "#df4849" }
     });
   }
 
@@ -87,11 +109,8 @@
 
     if (window.DarshakCyclone && window.DarshakCyclone.createLeafletCycloneLayer) {
       window.DarshakCyclone.createLeafletCycloneLayer(eyeCoord, {
-        latRadius: 4.7,
-        lngRadius: 4.9,
-        pane: "cyclonePane",
-        particleCount: detailed ? 74 : 54,
-        speed: detailed ? 1.08 : 0.95
+        latRadius: 4.7, lngRadius: 4.9, pane: "cyclonePane",
+        particleCount: detailed ? 74 : 54, speed: detailed ? 1.08 : 0.95
       }).addTo(group);
     }
 
@@ -108,8 +127,7 @@
   }
 
   function addRainfall(group) {
-    // Only plot live rain clouds on zones actually experiencing precipitation
-    zones.forEach((zone, index) => {
+    zones.forEach(zone => {
       const lw = zone.live_weather || {};
       const rain24 = Number(lw.daily_rain_mm || 0);
       const rainNow = Number(lw.raw_rain_mm || 0);
@@ -136,7 +154,6 @@
   }
 
   function addWind(group) {
-    // Draw live Open-Meteo wind direction vectors for monitored zones
     zones.forEach((zone, index) => {
       const lw = zone.live_weather || {};
       const windKmh = Number(lw.raw_wind_kmh || 0);
@@ -164,7 +181,6 @@
   }
 
   function addPressure(group) {
-    // Plot live surface pressure pills at real monitored Open-Meteo stations
     zones.forEach(zone => {
       const lw = zone.live_weather || {};
       const pVal = Number(lw.raw_pressure_hpa || 1012);
@@ -191,26 +207,92 @@
     if (track && track.active && track.surge && typeof addSurgeZone === "function") {
       addSurgeZone(group, track);
     }
-    // Only render flood watch circles where live 24h rain >= 35mm or flood risk is High/Critical
-    zones.forEach(zone => {
-      const lw = zone.live_weather || {};
-      const rain24 = Number(lw.daily_rain_mm || 0);
-      const isFloodRisk = rain24 >= 35 || (zone.dominant_hazard === "flood" && zone.score < 50);
-      if (!isFloodRisk) return;
-      L.circle([zone.lat, zone.lng], {
-        radius: 95000,
-        className: "flood-watch-poly",
-        color: "#2777da", fillColor: "#4b9ce7", weight: 2, fillOpacity: 0.34
-      }).addTo(group).bindPopup(`<div class="zone-popup"><strong>Flood Watch: ${escapeLocalHtml(zone.name)}</strong><span>24h Rainfall: ${rain24.toFixed(1)} mm</span><br><span>SafetyScore: ${zone.score}/100</span></div>`);
+    const list = (floodData && floodData.zones) || [];
+    const weights = list.map(z => [z.lat, z.lng, Math.min(1, Number(z.flood_risk_score || 0) / 100)]);
+    const heat = createHeatLayer(weights, true);
+    if (heat) heat.addTo(group);
+
+    list.forEach(z => {
+      const c = z.color || redGreenColor(z.flood_risk_score);
+      L.circle([z.lat, z.lng], {
+        radius: 75000 + Number(z.flood_risk_score || 0) * 600,
+        color: c,
+        fillColor: c,
+        weight: 2,
+        fillOpacity: 0.28
+      }).bindPopup(
+        `<div class="zone-popup"><strong>${escapeLocalHtml(z.name)}</strong>` +
+        `<span>Flood Risk: <b>${escapeLocalHtml(z.flood_risk_score)}% (${escapeLocalHtml(z.level)})</b></span><br>` +
+        `<span>River Discharge: ${escapeLocalHtml(z.river_discharge_m3s)} m³/s (Danger ~${escapeLocalHtml(z.danger_discharge_m3s)})</span><br>` +
+        `<span>24h Rainfall: ${escapeLocalHtml(z.rainfall_24h_mm)} mm</span></div>`
+      ).addTo(group);
+
+      L.circleMarker([z.lat, z.lng], {
+        radius: 7, color: "#fff", weight: 2, fillColor: c, fillOpacity: 0.95
+      }).bindPopup(
+        `<div class="zone-popup"><strong>${escapeLocalHtml(z.name)}</strong><span>Flood Risk: ${escapeLocalHtml(z.flood_risk_score)}% · ${escapeLocalHtml(z.level)}</span></div>`
+      ).addTo(group);
     });
 
     if (activeSim && activeSim.inputs && (Number(activeSim.inputs.rainfall_24h_mm) >= 100 || Number(activeSim.inputs.river_gauge_above_danger_m) >= 1.0)) {
       L.circle([activeSim.location.latitude, activeSim.location.longitude], {
-        radius: 115000,
-        className: "flood-watch-poly",
-        color: "#2777da", fillColor: "#4b9ce7", weight: 2, fillOpacity: 0.38
-      }).addTo(group).bindPopup(`<strong>Simulated Flood Zone (${escapeLocalHtml(activeSim.location.name)})</strong><br>Rain: ${escapeLocalHtml(activeSim.inputs.rainfall_24h_mm)} mm | Gauge: ${escapeLocalHtml(activeSim.inputs.river_gauge_above_danger_m)} m`);
+        radius: 115000, className: "flood-watch-poly",
+        color: "#dc2626", fillColor: "#dc2626", weight: 2, fillOpacity: 0.35
+      }).addTo(group).bindPopup(`<strong>Simulated Flood Zone (${escapeLocalHtml(activeSim.location.name)})</strong><br>Rain: ${escapeLocalHtml(activeSim.inputs.rainfall_24h_mm)} mm`);
     }
+  }
+
+  function addLandslideRegion(group) {
+    const list = (landslideData && landslideData.zones) || [];
+    const weights = list.map(z => [z.lat, z.lng, Math.min(1, Number(z.landslide_risk_score || 0) / 100)]);
+    const heat = createHeatLayer(weights, true);
+    if (heat) heat.addTo(group);
+
+    list.forEach(z => {
+      const c = z.color || redGreenColor(z.landslide_risk_score);
+      L.circle([z.lat, z.lng], {
+        radius: 62000 + Number(z.landslide_risk_score || 0) * 520,
+        color: c, fillColor: c, weight: 2, fillOpacity: 0.28
+      }).bindPopup(
+        `<div class="zone-popup"><strong>${escapeLocalHtml(z.name)}</strong>` +
+        `<span>Landslide Risk: <b>${escapeLocalHtml(z.landslide_risk_score)}% (${escapeLocalHtml(z.level)})</b></span><br>` +
+        `<span>Slope Proxy: ${escapeLocalHtml(z.slope_deg)}° · Humidity: ${escapeLocalHtml(z.humidity_pct)}%</span><br>` +
+        `<span>24h Rainfall: ${escapeLocalHtml(z.rainfall_24h_mm)} mm</span></div>`
+      ).addTo(group);
+
+      L.circleMarker([z.lat, z.lng], {
+        radius: 7, color: "#fff", weight: 2, fillColor: c, fillOpacity: 0.95
+      }).addTo(group);
+    });
+  }
+
+  function addEarthquakeRegion(group) {
+    const regs = (earthquakeData && earthquakeData.regions) || [];
+    const quakes = (earthquakeData && earthquakeData.recent_earthquakes) || [];
+
+    regs.forEach(r => {
+      const c = r.color || redGreenColor(r.hazard_score);
+      L.circle([r.lat, r.lng], {
+        radius: 135000,
+        color: c, fillColor: c, weight: 2, dashArray: "5 4", fillOpacity: 0.18
+      }).bindPopup(
+        `<div class="zone-popup"><strong>${escapeLocalHtml(r.name)}</strong>` +
+        `<span>30d M≥4.5 Probability: <b>${escapeLocalHtml(r.m45_prob_30d_pct)}%</b></span><br>` +
+        `<span>30d Quakes (M≥3.5): ${escapeLocalHtml(r.events_30d)} · 365d Max: M ${escapeLocalHtml(r.max_mag_365d)}</span></div>`
+      ).addTo(group);
+    });
+
+    quakes.forEach(q => {
+      const c = q.mag >= 5.0 ? "#dc2626" : (q.mag >= 4.2 ? "#f97316" : "#eab308");
+      L.circleMarker([q.lat, q.lng], {
+        radius: Math.max(5, (Number(q.mag) - 2.5) * 4),
+        color: "#fff", weight: 1.8, fillColor: c, fillOpacity: 0.92
+      }).bindPopup(
+        `<div class="zone-popup"><strong>M ${escapeLocalHtml(q.mag)} Earthquake</strong>` +
+        `<span>${escapeLocalHtml(q.place)}</span><br>` +
+        `<span>Depth: ${escapeLocalHtml(q.depth_km)} km · ${escapeLocalHtml(q.time_iso)}</span></div>`
+      ).addTo(group);
+    });
   }
 
   function buildLayer(name) {
@@ -223,6 +305,10 @@
 
     if (name === "Flood") {
       addFloodRegion(group);
+    } else if (name === "Landslide") {
+      addLandslideRegion(group);
+    } else if (name === "Earthquake") {
+      addEarthquakeRegion(group);
     } else if (name === "Cyclone") {
       const heat = createHeatLayer(weights);
       if (heat) heat.addTo(group);
@@ -243,33 +329,218 @@
       const heat = createHeatLayer(weights);
       if (heat) heat.addTo(group);
     }
+
     if (name === "Risk Zones" || name === "Rainfall") addZonePopups(group);
     if (name === "Risk Zones") addCyclone(group, false);
     layerCache[name] = group;
     return group;
   }
 
-  function updateActiveLayer(name) {
-    currentLayer = name;
-    document.querySelectorAll(".layer-nav-item").forEach(button => {
-      const active = button.dataset.layer === name;
+  function updateLegendAndHeading(name) {
+    const legend = document.getElementById("map-legend");
+    const eyebrow = document.getElementById("map-mode-eyebrow");
+    const heading = document.getElementById("map-page-heading");
+    const def = layerDefinitions.find(l => l.name === name);
+    if (heading && def) heading.textContent = def.label;
+    if (eyebrow) {
+      eyebrow.textContent = name === "Earthquake"
+        ? "HISTORICAL CATALOG STUDY, PROBABILITY FORECAST & ACCURACY AUDIT"
+        : "CURRENT LIVE API TELEMETRY ONLY";
+    }
+    if (legend) {
+      if (name === "Flood" || name === "Landslide" || name === "Earthquake") {
+        legend.innerHTML = `
+          <span><i class="legend-dot rg-safe"></i>Safe (Green)</span>
+          <span><i class="legend-dot rg-mod"></i>Moderate</span>
+          <span><i class="legend-dot rg-high"></i>Sensitive</span>
+          <span><i class="legend-dot rg-crit"></i>Highly Sensitive (Red)</span>`;
+      } else {
+        legend.innerHTML = `
+          <span><i class="legend-dot low"></i>Safe / Low</span>
+          <span><i class="legend-dot moderate"></i>Moderate</span>
+          <span><i class="legend-dot high"></i>High</span>
+          <span><i class="legend-dot critical"></i>Critical</span>`;
+      }
+    }
+  }
+
+  function renderHazardAnalysisPanel(name) {
+    const panel = document.getElementById("hazard-analysis-panel");
+    if (!panel) return;
+
+    if (name === "Flood" && floodData) {
+      const s = floodData.summary || {};
+      panel.hidden = false;
+      panel.innerHTML = `
+        <div class="section-title">
+          <div><p class="eyebrow">HYDROLOGICAL FLOOD ANALYSIS · RED–GREEN RISK SCALE</p><h2>Indian River Basins &amp; Urban Flood Risk</h2></div>
+          <span class="updated-pill"><i data-lucide="waves"></i> ${escapeLocalHtml(floodData.source || "Open-Meteo GloFAS")}</span>
+        </div>
+        <div class="hazard-kpi-grid">
+          <div class="hazard-kpi"><span>Basins Monitored</span><strong>${escapeLocalHtml(s.total_basins)}</strong></div>
+          <div class="hazard-kpi"><span>Sensitive / High Risk</span><strong style="color:#dc2626;">${escapeLocalHtml(s.sensitive_basins)}</strong></div>
+          <div class="hazard-kpi"><span>Safe Basins</span><strong style="color:#16a34a;">${escapeLocalHtml(s.safe_basins)}</strong></div>
+          <div class="hazard-kpi"><span>Peak Basin Risk</span><strong>${escapeLocalHtml(s.max_flood_risk)}%</strong></div>
+        </div>
+        <div class="hazard-zone-grid">
+          ${(floodData.zones || []).map(z => `
+            <article class="hazard-zone-card" style="border-left: 4px solid ${escapeLocalHtml(z.color)};">
+              <div class="hz-top">
+                <strong>${escapeLocalHtml(z.name)}</strong>
+                <span class="hz-pill" style="background:${escapeLocalHtml(z.color)};">${escapeLocalHtml(z.flood_risk_score)}% · ${escapeLocalHtml(z.level)}</span>
+              </div>
+              <div class="hz-meta">
+                <span>Discharge: <b>${escapeLocalHtml(z.river_discharge_m3s)} m³/s</b> (Ref: ${escapeLocalHtml(z.danger_discharge_m3s)} m³/s)</span>
+                <span>24h Rain: <b>${escapeLocalHtml(z.rainfall_24h_mm)} mm</b> · ${escapeLocalHtml(z.condition)}</span>
+              </div>
+            </article>
+          `).join("")}
+        </div>`;
+      refreshIcons();
+      return;
+    }
+
+    if (name === "Landslide" && landslideData) {
+      const s = landslideData.summary || {};
+      panel.hidden = false;
+      panel.innerHTML = `
+        <div class="section-title">
+          <div><p class="eyebrow">SLOPE &amp; PRECIPITATION TRIGGER · RED–GREEN RISK SCALE</p><h2>India Landslide Susceptibility Analysis</h2></div>
+          <span class="updated-pill"><i data-lucide="mountain"></i> ${escapeLocalHtml(landslideData.source || "GSI + Open-Meteo")}</span>
+        </div>
+        <div class="hazard-kpi-grid">
+          <div class="hazard-kpi"><span>Terrain Zones</span><strong>${escapeLocalHtml(s.total_zones)}</strong></div>
+          <div class="hazard-kpi"><span>Sensitive Slopes</span><strong style="color:#dc2626;">${escapeLocalHtml(s.sensitive_zones)}</strong></div>
+          <div class="hazard-kpi"><span>Safe Plains</span><strong style="color:#16a34a;">${escapeLocalHtml(s.safe_zones)}</strong></div>
+          <div class="hazard-kpi"><span>Peak Susceptibility</span><strong>${escapeLocalHtml(s.max_landslide_risk)}%</strong></div>
+        </div>
+        <div class="hazard-zone-grid">
+          ${(landslideData.zones || []).map(z => `
+            <article class="hazard-zone-card" style="border-left: 4px solid ${escapeLocalHtml(z.color)};">
+              <div class="hz-top">
+                <strong>${escapeLocalHtml(z.name)}</strong>
+                <span class="hz-pill" style="background:${escapeLocalHtml(z.color)};">${escapeLocalHtml(z.landslide_risk_score)}% · ${escapeLocalHtml(z.level)}</span>
+              </div>
+              <div class="hz-meta">
+                <span>Slope: <b>${escapeLocalHtml(z.slope_deg)}°</b> · Humidity: <b>${escapeLocalHtml(z.humidity_pct)}%</b></span>
+                <span>24h Rain: <b>${escapeLocalHtml(z.rainfall_24h_mm)} mm</b> · ${escapeLocalHtml(z.condition)}</span>
+              </div>
+            </article>
+          `).join("")}
+        </div>`;
+      refreshIcons();
+      return;
+    }
+
+    if (name === "Earthquake" && earthquakeData) {
+      const cs = earthquakeData.catalog_stats || {};
+      const bt = earthquakeData.backtest || {};
+      panel.hidden = false;
+      panel.innerHTML = `
+        <div class="section-title">
+          <div><p class="eyebrow">USGS SEISMIC CATALOG STUDY &amp; HINDCAST ACCURACY</p><h2>Earthquake Hazard Forecast &amp; Past Warning Verification</h2></div>
+          <span class="updated-pill"><i data-lucide="activity"></i> ${escapeLocalHtml(cs.total_events_365d)} Quakes Studied (1 Yr)</span>
+        </div>
+        <p class="eq-science-note">${escapeLocalHtml(earthquakeData.scientific_note || "")}</p>
+        <div class="hazard-kpi-grid eq-kpis">
+          <div class="hazard-kpi"><span>365-Day Catalog Events</span><strong>${escapeLocalHtml(cs.total_events_365d)}</strong></div>
+          <div class="hazard-kpi"><span>Past 30-Day Quakes</span><strong>${escapeLocalHtml(cs.recent_30d_events)} (Max M ${escapeLocalHtml(cs.max_magnitude_365d)})</strong></div>
+          <div class="hazard-kpi"><span>Warning Hit Rate (Recall)</span><strong style="color:#0284c7;">${escapeLocalHtml(bt.recall_hit_rate_pct)}%</strong></div>
+          <div class="hazard-kpi"><span>Warning Precision</span><strong>${escapeLocalHtml(bt.precision_pct)}% (${escapeLocalHtml(bt.true_positives)} TP / ${escapeLocalHtml(bt.false_alarms)} FP)</strong></div>
+          <div class="hazard-kpi"><span>Overall Rolling Accuracy</span><strong style="color:#16a34a;">${escapeLocalHtml(bt.overall_accuracy_pct)}%</strong></div>
+        </div>
+        <h3 class="eq-subhead">30-Day M≥4.5 Regional Seismic Forecast (BIS Zonation + USGS Clustering)</h3>
+        <div class="hazard-zone-grid">
+          ${(earthquakeData.regions || []).map(r => `
+            <article class="hazard-zone-card" style="border-left: 4px solid ${escapeLocalHtml(r.color)};">
+              <div class="hz-top">
+                <strong>${escapeLocalHtml(r.name)}</strong>
+                <span class="hz-pill" style="background:${escapeLocalHtml(r.color)};">Prob ${escapeLocalHtml(r.m45_prob_30d_pct)}% · ${escapeLocalHtml(r.level)}</span>
+              </div>
+              <div class="hz-meta">
+                <span>BIS Zone ${escapeLocalHtml(r.bis_zone)} · Last 30d: <b>${escapeLocalHtml(r.events_30d)}</b> events (Max M ${escapeLocalHtml(r.max_mag_30d)})</span>
+                <span>365d Total: <b>${escapeLocalHtml(r.events_365d)}</b> events (Max M ${escapeLocalHtml(r.max_mag_365d)})</span>
+              </div>
+            </article>
+          `).join("")}
+        </div>
+        ${Array.isArray(bt.recent_verifications) && bt.recent_verifications.length ? `
+          <h3 class="eq-subhead">Retrospective Verification: Were Past 30-Day Warnings Accurate?</h3>
+          <div class="eq-table-wrap">
+            <table class="eq-verify-table">
+              <thead><tr><th>Window Date</th><th>Seismic Region</th><th>Issued Warning</th><th>Prior 30d M≥3.5</th><th>Actual Max Mag Next 30d</th><th>Verification</th></tr></thead>
+              <tbody>
+                ${bt.recent_verifications.map(v => {
+                  const ok = v.outcome === "Accurate Warning" || v.outcome === "Correct Quiet Window";
+                  return `<tr>
+                    <td>${escapeLocalHtml(v.date)}</td>
+                    <td>${escapeLocalHtml(v.region)}</td>
+                    <td>${escapeLocalHtml(v.issued_warning)}</td>
+                    <td>${escapeLocalHtml(v.prior_30d_events)}</td>
+                    <td>M ${escapeLocalHtml(v.actual_max_mag_next_30d)}</td>
+                    <td><span class="eq-outcome ${ok ? "is-ok" : "is-miss"}">${escapeLocalHtml(v.outcome)}</span></td>
+                  </tr>`;
+                }).join("")}
+              </tbody>
+            </table>
+          </div>` : ""}`;
+      refreshIcons();
+      return;
+    }
+
+    panel.hidden = true;
+    panel.innerHTML = "";
+  }
+
+  async function ensureLayerData(name) {
+    if (name === "Flood" && !floodData && typeof getFloodAnalysis === "function") {
+      try { floodData = await getFloodAnalysis(); delete layerCache["Flood"]; } catch (e) { showMapError(e.message); }
+    } else if (name === "Landslide" && !landslideData && typeof getLandslideAnalysis === "function") {
+      try { landslideData = await getLandslideAnalysis(); delete layerCache["Landslide"]; } catch (e) { showMapError(e.message); }
+    } else if (name === "Earthquake" && !earthquakeData && typeof getEarthquakeAnalysis === "function") {
+      try { earthquakeData = await getEarthquakeAnalysis(); delete layerCache["Earthquake"]; } catch (e) { showMapError(e.message); }
+    }
+  }
+
+  async function updateActiveLayer(name) {
+    const resolvedName = layerDefinitions.some(l => l.name === name) ? name : "Risk Zones";
+    currentLayer = resolvedName;
+
+    document.querySelectorAll(".layer-nav-item, .h-layer-pill").forEach(button => {
+      const active = button.dataset.layer === resolvedName;
       button.classList.toggle("is-active", active);
       button.setAttribute("aria-pressed", String(active));
     });
     document.querySelectorAll(".layers-menu button").forEach(button => {
-      button.classList.toggle("is-active", button.dataset.layer === name);
+      button.classList.toggle("is-active", button.dataset.layer === resolvedName);
     });
+    document.querySelectorAll(".h-nav-pill").forEach(pill => {
+      const target = pill.dataset.hnav;
+      const on = (resolvedName === "Rainfall" && target === "precipitation")
+        || (resolvedName === "Flood" && target === "flood")
+        || (resolvedName === "Landslide" && target === "landslide")
+        || (resolvedName === "Earthquake" && target === "earthquake")
+        || ((resolvedName === "Risk Zones" || resolvedName === "Cyclone" || resolvedName === "Wind" || resolvedName === "Pressure") && target === "map");
+      pill.classList.toggle("is-active", on);
+    });
+
+    const def = layerDefinitions.find(layer => layer.name === resolvedName);
+    const displayLabel = def ? def.label : resolvedName;
     const labelEl = document.getElementById("map-layer-label");
-    const layerDef = layerDefinitions.find(layer => layer.name === name);
-    labelEl.innerHTML = `<i data-lucide="${layerDef ? layerDef.icon : "map"}"></i><span>${escapeLocalHtml(name)}</span>`;
+    labelEl.innerHTML = `<i data-lucide="${def ? def.icon : "map"}"></i><span>${escapeLocalHtml(displayLabel)}</span>`;
     labelEl.classList.remove("is-popping");
     void labelEl.offsetWidth;
     labelEl.classList.add("is-popping");
-    document.getElementById("live-layer-name").textContent = name;
+    document.getElementById("live-layer-name").textContent = displayLabel;
+
+    updateLegendAndHeading(resolvedName);
     refreshIcons();
+
+    await ensureLayerData(resolvedName);
     if (activeOverlay) map.removeLayer(activeOverlay);
-    activeOverlay = buildLayer(name).addTo(map);
-    updateLiveData(name);
+    activeOverlay = buildLayer(resolvedName).addTo(map);
+    updateLiveData(resolvedName);
+    renderHazardAnalysisPanel(resolvedName);
   }
 
   function renderLiveData(data) {
@@ -286,13 +557,17 @@
       windSpeed: "wind", pressure: "gauge", location: "map-pin", rainfall: "cloud-rain",
       intensity: "cloud-drizzle", affectedArea: "waves", alertLevel: "triangle-alert",
       gusts: "wind", direction: "compass", trend: "activity", status: "tornado",
-      motion: "navigation", pattern: "cloud-lightning", landfall: "flag"
+      motion: "navigation", pattern: "cloud-lightning", landfall: "flag",
+      highestRiskZone: "mountain", riskScore: "gauge", sensitiveZones: "triangle-alert",
+      events30d: "activity", maxMag365d: "zap", backtestHitRate: "check-circle-2", warningPrecision: "target"
     };
     const labels = {
       windSpeed: "Wind Speed", pressure: "Pressure", location: "Location", rainfall: "Rainfall",
       intensity: "Intensity", affectedArea: "Affected Area", alertLevel: "Alert Level",
       gusts: "Wind Gusts", direction: "Direction", trend: "Pressure Trend", status: "Status",
-      motion: "Motion", pattern: "Pattern", landfall: "Landfall"
+      motion: "Motion", pattern: "Pattern", landfall: "Landfall",
+      highestRiskZone: "Peak Susceptible Zone", riskScore: "Peak Score", sensitiveZones: "Sensitive Slopes",
+      events30d: "Quakes (Last 30d)", maxMag365d: "Max Mag (365d)", backtestHitRate: "Warning Hit Rate", warningPrecision: "Precision"
     };
     container.innerHTML = Object.entries(data)
       .filter(([key]) => !nonMetricKeys.includes(key))
@@ -334,7 +609,16 @@
   function populateLayerMenu() {
     const menu = document.getElementById("layers-menu");
     const toggle = document.getElementById("layers-toggle");
-    menu.innerHTML = layerDefinitions.map(layer => `<button type="button" data-layer="${escapeLocalHtml(layer.name)}" class="${layer.name === currentLayer ? "is-active" : ""}"><i data-lucide="${layer.icon}"></i>${escapeLocalHtml(layer.name)}</button>`).join("");
+    const hWrap = document.getElementById("map-horizontal-layers");
+
+    menu.innerHTML = layerDefinitions.map(layer => `<button type="button" data-layer="${escapeLocalHtml(layer.name)}" class="${layer.name === currentLayer ? "is-active" : ""}"><i data-lucide="${layer.icon}"></i>${escapeLocalHtml(layer.label)}</button>`).join("");
+    if (hWrap) {
+      hWrap.innerHTML = layerDefinitions.map(layer => `<button type="button" class="h-layer-pill ${layer.name === currentLayer ? "is-active" : ""}" data-layer="${escapeLocalHtml(layer.name)}" aria-pressed="${layer.name === currentLayer}"><i data-lucide="${layer.icon}"></i><span>${escapeLocalHtml(layer.label)}</span></button>`).join("");
+      hWrap.addEventListener("click", event => {
+        const btn = event.target.closest("button[data-layer]");
+        if (btn) updateActiveLayer(btn.dataset.layer);
+      });
+    }
 
     function setMenuOpen(open) {
       menu.hidden = false;
@@ -475,6 +759,10 @@
       showMapError("The map service could not load. Check your internet connection and try again.");
       return;
     }
+    const params = new URLSearchParams(window.location.search);
+    const initialLayer = params.get("layer") || "Risk Zones";
+    if (layerDefinitions.some(l => l.name === initialLayer)) currentLayer = initialLayer;
+
     const mapEl = document.getElementById("risk-map");
     map = L.map(mapEl, {
       zoomControl: false,
@@ -483,7 +771,7 @@
       zoomSnap: 0.25,
       maxBounds: [[6, 67], [38, 99]],
       maxBoundsViscosity: 1
-    }).setView([18.5, 82.3], 4.5);
+    }).setView([21.5, 81.5], 4.5);
 
     const grayBase = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
       maxZoom: 16,
@@ -537,7 +825,7 @@
     }
 
     await addSavedLocationPathway();
-    updateActiveLayer("Risk Zones");
+    await updateActiveLayer(currentLayer);
 
     const resetBtn = document.getElementById("map-reset-realtime-btn");
     if (activeSim && resetBtn) {
@@ -554,7 +842,7 @@
     window.addEventListener("darshak:search", event => searchLocation(event.detail.query));
     window.addEventListener("aegis:search", event => searchLocation(event.detail.query));
 
-    const requestedLocation = new URLSearchParams(window.location.search).get("location");
+    const requestedLocation = params.get("location");
     if (requestedLocation) {
       const search = document.getElementById("location-search");
       if (search) search.value = requestedLocation;
