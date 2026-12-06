@@ -1428,5 +1428,40 @@ html[data-theme="dark"] #simulation-modal select {
   color: #f8fafc !important;
   border-color: rgba(148, 163, 184, 0.3) !important;
 }
+.theme-toggle-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.42);
+  background: rgba(255, 255, 255, 0.72);
+  color: #1e293b;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  backdrop-filter: blur(12px);
+  transition: transform .15s ease, background .18s ease, color .18s ease;
+}
+.theme-toggle-pill svg { width: 14px; height: 14px; }
+.theme-toggle-pill:hover { transform: translateY(-1px); background: rgba(255, 255, 255, 0.95); }
+.login-panel { position: relative; }
+.login-theme-btn { position: absolute; top: 18px; right: 20px; z-index: 10; }
+.bubble-pill[hidden], #toggle-tectonic-btn[hidden], .bubble-sep[hidden] { display: none !important; }
+html[data-theme="dark"] .theme-toggle-pill {
+  background: rgba(30, 41, 59, 0.85);
+  color: #fde68a;
+  border-color: rgba(148, 163, 184, 0.35);
+}
+html[data-theme="dark"] .login-panel {
+  background: radial-gradient(circle at 20% 20%, rgba(56, 189, 248, 0.16), transparent 45%), #07111e;
+}
+html[data-theme="dark"] .login-card {
+  background: rgba(15, 23, 42, 0.78);
+  border-color: rgba(148, 163, 184, 0.28);
+}
+html[data-theme="dark"] .login-intro { color: #94a3b8; }
+
 html[data-theme="dark"] #simulation-modal label,
 html[data-theme="dark"] #simulation-modal p { color: #cbd5e1 !important; }

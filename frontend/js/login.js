@@ -1,4 +1,23 @@
 (() => {
+  try {
+    if (localStorage.getItem("darshak.theme") === "dark") document.documentElement.dataset.theme = "dark";
+  } catch (_) {}
+  const loginThemeBtn = document.getElementById("login-theme-toggle");
+  function syncLoginThemeBtn() {
+    if (!loginThemeBtn) return;
+    const isDark = document.documentElement.dataset.theme === "dark";
+    loginThemeBtn.innerHTML = `<i data-lucide="${isDark ? "sun" : "moon"}"></i><span>${isDark ? "Light" : "Dark"}</span>`;
+    if (window.lucide) window.lucide.createIcons();
+  }
+  syncLoginThemeBtn();
+  if (loginThemeBtn) {
+    loginThemeBtn.addEventListener("click", () => {
+      const next = document.documentElement.dataset.theme !== "dark";
+      document.documentElement.dataset.theme = next ? "dark" : "light";
+      try { localStorage.setItem("darshak.theme", next ? "dark" : "light"); } catch (_) {}
+      syncLoginThemeBtn();
+    });
+  }
   if (getSession()) {
     window.location.replace("index.html");
     return;

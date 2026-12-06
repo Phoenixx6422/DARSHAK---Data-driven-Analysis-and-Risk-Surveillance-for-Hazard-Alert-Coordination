@@ -52,7 +52,7 @@
       </div>
       <div class="topbar-actions">
         <span class="live-status-pill ${isLiveBackend ? "is-live" : ""}"><span></span>${isLiveBackend ? "Live API" : "Demo"}</span>
-        <button id="theme-toggle-btn" class="icon-button theme-toggle-btn" type="button" aria-label="Toggle dark mode" aria-pressed="${initialTheme === "dark"}" title="Toggle dark / light mode"><i data-lucide="${initialTheme === "dark" ? "sun" : "moon"}"></i></button>
+        <button id="theme-toggle-btn" class="theme-toggle-pill" type="button" aria-label="Toggle dark mode" aria-pressed="${initialTheme === "dark"}" title="Switch Light / Dark mode"><i data-lucide="${initialTheme === "dark" ? "sun" : "moon"}"></i><span>${initialTheme === "dark" ? "Light" : "Dark"}</span></button>
         <button id="notification-button" class="icon-button notification-button" aria-label="Notifications" aria-expanded="false"><i data-lucide="bell"></i><span class="notification-dot"></span></button>
         <a class="topbar-avatar" href="profile.html" aria-label="View profile">${avatarHtml}</a>
       </div>
@@ -114,19 +114,23 @@
 
   const menuButton = document.getElementById("mobile-menu-button");
   const themeBtn = document.getElementById("theme-toggle-btn");
-  if (themeBtn) {
-    themeBtn.addEventListener("click", () => {
-      const nextDark = document.documentElement.dataset.theme !== "dark";
-      document.documentElement.dataset.theme = nextDark ? "dark" : "light";
+  function applyTheme(nextDark) {
+    document.documentElement.dataset.theme = nextDark ? "dark" : "light";
+    if (themeBtn) {
       themeBtn.setAttribute("aria-pressed", String(nextDark));
-      themeBtn.innerHTML = `<i data-lucide="${nextDark ? "sun" : "moon"}"></i>`;
-      try {
-        if (typeof localStorage !== "undefined") localStorage.setItem("darshak.theme", nextDark ? "dark" : "light");
-      } catch (_) {}
-      const metaTheme = document.querySelector('meta[name="theme-color"]');
-      if (metaTheme) metaTheme.setAttribute("content", nextDark ? "#081221" : "#f5f8fc");
-      refreshIcons();
-    });
+      themeBtn.innerHTML = `<i data-lucide="${nextDark ? "sun" : "moon"}"></i><span>${nextDark ? "Light" : "Dark"}</span>`;
+    }
+    try {
+      if (typeof localStorage !== "undefined") localStorage.setItem("darshak.theme", nextDark ? "dark" : "light");
+    } catch (_) {}
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) metaTheme.setAttribute("content", nextDark ? "#081221" : "#f5f8fc");
+    window.dispatchEvent(new CustomEvent("darshak:theme-changed", { detail: { dark: nextDark } }));
+    refreshIcons();
+  }
+  window.darshakSetTheme = applyTheme;
+  if (themeBtn) {
+    themeBtn.addEventListener("click", () => applyTheme(document.documentElement.dataset.theme !== "dark"));
   }
   function closeSidebar() {
     document.body.classList.remove("sidebar-open");

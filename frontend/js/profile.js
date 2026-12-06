@@ -37,7 +37,7 @@
 
   function setEditable(field, editable) {
     const display = document.getElementById(field === "name" ? "profile-name-display" : `${field}-display`);
-    const input = document.getElementById(`${field}-input`);
+    const input = document.getElementById(field === "name" ? "profile-name-input" : `${field}-input`);
     if (display) display.hidden = editable;
     if (input) input.hidden = !editable;
     const button = document.querySelector(`[data-edit="${field}"]`);
@@ -212,7 +212,7 @@
       location,
       lat: matchingSelection ? selectedLocation.lat : null,
       lng: matchingSelection ? selectedLocation.lng : null,
-      emergencyContact: document.getElementById("emergency-contact-input").hidden ? profile.emergencyContact : `Emergency contact: ${document.getElementById("emergency-contact-input").value.trim()}`,
+      emergencyContact: document.getElementById("emergency-contact-input").hidden ? profile.emergencyContact : `Emergency contact: ${document.getElementById("emergency-contact-input").value.trim().replace(/^Emergency contact:\s*/i, "")}`,
       bloodGroup: document.getElementById("blood-group-input").hidden ? profile.bloodGroup : document.getElementById("blood-group-input").value,
       otherInfo: document.getElementById("other-info-input").hidden ? profile.otherInfo : document.getElementById("other-info-input").value.trim(),
       preferences: {
@@ -260,7 +260,7 @@
   }
   document.querySelectorAll(".edit-field").forEach(button => button.addEventListener("click", () => {
     const field = button.dataset.edit;
-    const input = document.getElementById(`${field}-input`);
+    const input = document.getElementById(field === "name" ? "profile-name-input" : `${field}-input`);
     setEditable(field, input.hidden);
   }));
   document.getElementById("change-location-button").addEventListener("click", () => {
@@ -299,7 +299,7 @@
     ["edit-other-button", "other-info"]
   ].forEach(([buttonId, field]) => {
     document.getElementById(buttonId).addEventListener("click", () => {
-      const input = document.getElementById(`${field}-input`);
+      const input = document.getElementById(field === "name" ? "profile-name-input" : `${field}-input`);
       const display = document.getElementById(`${field}-display`);
       input.hidden = !input.hidden;
       display.hidden = !input.hidden;
@@ -312,6 +312,13 @@
   }));
   form.addEventListener("submit", async event => {
     event.preventDefault();
+    const locInput = document.getElementById("location-input");
+    if (locInput && !locInput.hidden && locInput.value.trim()) {
+      const typed = locInput.value.trim();
+      if (!selectedLocation || selectedLocation.name.toLowerCase() !== typed.toLowerCase()) {
+        await resolveLocation(typed);
+      }
+    }
     const updated = buildUpdatedProfile();
     const validationMessage = validateProfile(updated);
     if (validationMessage) {
@@ -378,6 +385,22 @@
     } catch (error) {
       showToast(error.message, true);
     }
+  });
+
+  const darkModePref = document.getElementById("dark-mode-pref");
+  if (darkModePref) {
+    darkModePref.checked = document.documentElement.dataset.theme === "dark";
+    darkModePref.addEventListener("change", () => {
+      if (typeof window.darshakSetTheme === "function") {
+        window.darshakSetTheme(darkModePref.checked);
+      } else {
+        document.documentElement.dataset.theme = darkModePref.checked ? "dark" : "light";
+        try { localStorage.setItem("darshak.theme", darkModePref.checked ? "dark" : "light"); } catch (_) {}
+      }
+    });
+  }
+  window.addEventListener("darshak:theme-changed", e => {
+    if (darkModePref && e && e.detail) darkModePref.checked = Boolean(e.detail.dark);
   });
 
   form.setAttribute("aria-busy", "true");

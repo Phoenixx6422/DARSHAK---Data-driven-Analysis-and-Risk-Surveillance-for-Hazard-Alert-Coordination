@@ -517,16 +517,20 @@ async function getCycloneTrack() {
 
 async function getProfile() {
   if (!USE_MOCK) {
-    const remote = await requestApi("/profile");
-    let localEdits = null;
-    if (typeof sessionStorage !== "undefined") {
-      try { localEdits = JSON.parse(sessionStorage.getItem("darshak.profile.details")); } catch (_) {}
-    }
+    let remote = {};
+    try { remote = await requestApi("/profile"); } catch (_) {}
+    const readJson = (store, key) => {
+      if (!store) return null;
+      try { return JSON.parse(store.getItem(key)); } catch (_) { return null; }
+    };
+    const localEdits =
+      readJson(typeof localStorage !== "undefined" ? localStorage : null, "darshak.profile.details") ||
+      readJson(typeof sessionStorage !== "undefined" ? sessionStorage : null, "darshak.profile.details");
     const merged = localEdits ? { ...remote, ...localEdits } : remote;
     const session = getSession();
     if (session && session.mode === "google") {
-      merged.name = session.name || merged.name;
-      merged.email = session.email || merged.email;
+      merged.name = (localEdits && localEdits.name) || session.name || merged.name;
+      merged.email = (localEdits && localEdits.email) || session.email || merged.email;
       merged.picture = session.picture || merged.picture || "";
     }
     return merged;
@@ -559,8 +563,11 @@ async function getProfile() {
 
 async function saveProfile(data) {
   if (!USE_MOCK) {
+    if (typeof localStorage !== "undefined") {
+      try { localStorage.setItem("darshak.profile.details", JSON.stringify(data)); } catch (_) {}
+    }
     if (typeof sessionStorage !== "undefined") {
-      sessionStorage.setItem("darshak.profile.details", JSON.stringify(data));
+      try { sessionStorage.setItem("darshak.profile.details", JSON.stringify(data)); } catch (_) {}
     }
     if (typeof localStorage !== "undefined" && data.location && Number.isFinite(Number(data.lat)) && Number.isFinite(Number(data.lng))) {
       localStorage.setItem("darshak.location", JSON.stringify({
@@ -569,7 +576,11 @@ async function saveProfile(data) {
         lng: data.lng
       }));
     }
-    return requestApi("/profile", { method: "PUT", body: JSON.stringify(data) });
+    try {
+      return await requestApi("/profile", { method: "PUT", body: JSON.stringify(data) });
+    } catch (_) {
+      return structuredClone(data);
+    }
   }
   if (typeof sessionStorage !== "undefined") {
     sessionStorage.setItem("darshak.profile.details", JSON.stringify(data));

@@ -666,6 +666,8 @@
     }
   }
 
+  const TECTONIC_ALLOWED_LAYERS = new Set(["Risk Zones", "Earthquake"]);
+
   async function updateActiveLayer(name) {
     const resolvedName = layerDefinitions.some(l => l.name === name) ? name : "Risk Zones";
     currentLayer = resolvedName;
@@ -704,7 +706,14 @@
     if (currentLayer !== resolvedName) return;
     if (activeOverlay) map.removeLayer(activeOverlay);
     activeOverlay = buildLayer(resolvedName).addTo(map);
-    if (resolvedName === "Earthquake") setTectonicVisible(true);
+    const tectonicAllowed = TECTONIC_ALLOWED_LAYERS.has(resolvedName);
+    const toolbarTectonicBtn = document.getElementById("toggle-tectonic-btn");
+    if (toolbarTectonicBtn) toolbarTectonicBtn.hidden = !tectonicAllowed;
+    document.querySelectorAll("[data-bubble-tectonic], .bubble-sep").forEach(el => {
+      el.hidden = !tectonicAllowed;
+    });
+    if (!tectonicAllowed) setTectonicVisible(false);
+    else if (resolvedName === "Earthquake") setTectonicVisible(true);
     if (window.history && window.history.replaceState) {
       const nextUrl = new URL(window.location.href);
       if (resolvedName === "Risk Zones") nextUrl.searchParams.delete("layer");
@@ -1021,12 +1030,9 @@
         const cLat = Number(e.latlng.lat);
         const cLng = Number(e.latlng.lng);
         if (!Number.isFinite(cLat) || !Number.isFinite(cLng)) return;
-        setTectonicVisible(true);
         activeLat = cLat;
         activeLng = cLng;
         updateLiveData(currentLayer);
-        const bis = inferBisZoneClient(cLat, cLng);
-        const nearFault = nearestTectonicFault(cLat, cLng);
         if (!clickMarker) {
           clickMarker = L.marker([cLat, cLng]).addTo(map);
         } else {
@@ -1037,11 +1043,22 @@
           const s = await getSafetyScore(cLat, cLng);
           if (s) scoreLine = `<br><span>Live SafetyScore: <b>${escapeLocalHtml(s.score)}/100</b> (${escapeLocalHtml(s.level)})</span>`;
         } catch (_) {}
-        clickMarker.bindPopup(
-          `<div class="zone-popup"><strong>Seismic &amp; Tectonic Inspector (${cLat.toFixed(2)}°N, ${cLng.toFixed(2)}°E)</strong>` +
-          `<span>BIS Seismic: <b>${escapeLocalHtml(bis.label)}</b></span><br>` +
-          `<span>Nearest Plate Fault: ${escapeLocalHtml(nearFault.name)} (~${nearFault.distKm} km)</span>${scoreLine}</div>`
-        ).openPopup();
+
+        if (TECTONIC_ALLOWED_LAYERS.has(currentLayer)) {
+          setTectonicVisible(true);
+          const bis = inferBisZoneClient(cLat, cLng);
+          const nearFault = nearestTectonicFault(cLat, cLng);
+          clickMarker.bindPopup(
+            `<div class="zone-popup"><strong>Seismic &amp; Tectonic Inspector (${cLat.toFixed(2)}°N, ${cLng.toFixed(2)}°E)</strong>` +
+            `<span>BIS Seismic: <b>${escapeLocalHtml(bis.label)}</b></span><br>` +
+            `<span>Nearest Plate Fault: ${escapeLocalHtml(nearFault.name)} (~${nearFault.distKm} km)</span>${scoreLine}</div>`
+          ).openPopup();
+        } else {
+          clickMarker.bindPopup(
+            `<div class="zone-popup"><strong>Selected Coordinates (${cLat.toFixed(2)}°N, ${cLng.toFixed(2)}°E)</strong>` +
+            `<span>Active Layer: ${escapeLocalHtml(currentLayer)}</span>${scoreLine}</div>`
+          ).openPopup();
+        }
       });
     }
     await updateActiveLayer(currentLayer);
