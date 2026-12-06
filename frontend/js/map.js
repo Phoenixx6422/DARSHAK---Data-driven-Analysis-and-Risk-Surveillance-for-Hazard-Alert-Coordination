@@ -514,8 +514,8 @@
     document.querySelectorAll(".layers-menu button").forEach(button => {
       button.classList.toggle("is-active", button.dataset.layer === resolvedName);
     });
-    document.querySelectorAll(".h-nav-pill").forEach(pill => {
-      const target = pill.dataset.hnav;
+    document.querySelectorAll(".h-nav-pill, .nav-item[data-vnav]").forEach(pill => {
+      const target = pill.dataset.hnav || pill.dataset.vnav;
       const on = (resolvedName === "Rainfall" && target === "precipitation")
         || (resolvedName === "Flood" && target === "flood")
         || (resolvedName === "Landslide" && target === "landslide")

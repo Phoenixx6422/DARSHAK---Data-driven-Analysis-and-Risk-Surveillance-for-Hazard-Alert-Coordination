@@ -754,7 +754,7 @@ function initializeHeroMapIntro(mapApi) {
 
   // Detach stage into document.body so no card backdrop-filter traps position: fixed
   document.body.appendChild(stage);
-  const topOffset = window.innerWidth <= 760 ? 114 : 128;
+  const topOffset = window.innerWidth <= 760 ? 74 : 86;
   if (backdrop) backdrop.hidden = false;
   document.body.classList.add("intro-map-active");
   if (hud) {

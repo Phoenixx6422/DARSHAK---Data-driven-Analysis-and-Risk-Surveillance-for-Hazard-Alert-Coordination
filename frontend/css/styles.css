@@ -712,23 +712,35 @@ html, body {
   box-shadow: 0 6px 16px rgba(37, 99, 235, 0.28);
 }
 
-/* Desktop layout centered cleanly under the horizontal options bar */
+/* Desktop layout with frosted vertical sidebar & glassmorphism */
+.sidebar.glass-sidebar {
+  background: rgba(255, 255, 255, 0.66);
+  border-right: 1px solid rgba(206, 222, 242, 0.55);
+  backdrop-filter: blur(20px) saturate(165%);
+  -webkit-backdrop-filter: blur(20px) saturate(165%);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.sidebar.glass-sidebar::-webkit-scrollbar { display: none; }
+.nav-item.is-active {
+  color: #ffffff;
+  background: linear-gradient(135deg, #2563eb 0%, #0284c7 100%);
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.24);
+}
 @media (min-width: 761px) {
-  .sidebar.sidebar-drawer-only {
-    display: none;
-  }
   .main-content, .home-content, .news-content, .profile-content {
-    width: min(100% - 48px, 1140px);
-    max-width: 1140px;
-    margin: 0 auto;
-    padding: 28px 24px 48px;
+    width: min(100% - 215px, 1120px);
+    max-width: 1120px;
+    margin: 0 auto 0 215px;
+    padding: 32px 44px 48px;
   }
   .sidebar.sidebar-map {
-    top: 124px;
-    background: rgba(255, 255, 255, 0.66);
-    border-right: 1px solid rgba(206, 222, 242, 0.55);
-    backdrop-filter: blur(20px) saturate(165%);
-    -webkit-backdrop-filter: blur(20px) saturate(165%);
+    top: 72px;
+    width: 88px;
+  }
+  .sidebar-map + .map-page-content {
+    width: calc(100% - 88px);
+    margin-left: 88px;
   }
 }
 
@@ -1129,5 +1141,5 @@ body.intro-map-active.intro-map-morphing .intro-backdrop { opacity: 0; pointer-e
 @media (max-width: 760px) {
   .horizontal-options-bar { top: 62px; padding: 7px 12px; }
   .live-status-pill { display: none; }
-  .sidebar-map { top: 108px; }
+  .sidebar-map { top: 62px; }
 }

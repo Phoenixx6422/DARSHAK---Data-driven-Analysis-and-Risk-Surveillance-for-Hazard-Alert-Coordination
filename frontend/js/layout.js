@@ -49,16 +49,7 @@
         <a class="topbar-avatar" href="profile.html" aria-label="View profile">${avatarHtml}</a>
       </div>
       <div id="notification-popover" class="notification-popover glass-surface" role="region" aria-label="Notifications" aria-hidden="true"><span class="pulse-dot"></span><div><strong id="popover-alert-title">Weather alert</strong><p id="popover-alert-desc">Loading latest alert...</p><a href="map.html">View risk map →</a></div></div>
-    </header>
-    <nav class="horizontal-options-bar" id="horizontal-options-bar" aria-label="Primary & Hazard Navigation">
-      <div class="horizontal-options-inner">
-        ${horizontalItems.map(item => `
-          <a class="h-nav-pill ${item.active ? "is-active" : ""}" href="${item.href}" data-hnav="${item.id}" ${item.active ? 'aria-current="page"' : ""}>
-            <i data-lucide="${item.icon}"></i><span>${item.label}</span>
-          </a>
-        `).join("")}
-      </div>
-    </nav>`;
+    </header>`;
 
   const layers = [
     { id: "Risk Zones", label: "General Live Map", icon: "shield-alert" },
@@ -72,10 +63,10 @@
   ];
 
   if (sidebar) {
-    sidebar.className = `sidebar glass-sidebar ${page === "map" ? "sidebar-map" : "sidebar-drawer-only"}`;
+    sidebar.className = `sidebar glass-sidebar ${page === "map" ? "sidebar-map" : ""}`;
     sidebar.innerHTML = `
-      <nav class="primary-nav" aria-label="Mobile navigation">
-        ${horizontalItems.map(item => `<a class="nav-item ${item.active ? "is-active" : ""}" href="${item.href}"><i data-lucide="${item.icon}"></i><span>${item.label}</span></a>`).join("")}
+      <nav class="primary-nav" aria-label="Main navigation">
+        ${horizontalItems.map(item => `<a class="nav-item ${item.active ? "is-active" : ""}" href="${item.href}" data-vnav="${item.id}" ${item.active ? 'aria-current="page"' : ""}><i data-lucide="${item.icon}"></i><span>${item.label}</span></a>`).join("")}
       </nav>
       ${page === "map" ? `<div class="sidebar-divider"></div><p class="sidebar-section-label">MAP LAYERS</p><nav class="layer-nav" aria-label="Map layers">${layers.map((layer, index) => `<button class="layer-nav-item ${(currentMapLayer === layer.id || (!currentMapLayer && index === 0)) ? "is-active" : ""}" data-layer="${layer.id}" type="button" aria-pressed="${currentMapLayer === layer.id || (!currentMapLayer && index === 0)}"><i data-lucide="${layer.icon}"></i><span>${layer.label}</span></button>`).join("")}</nav><div class="sidebar-bottom"><span class="online-dot"></span><span>${isLiveBackend ? "LIVE API MODE" : "DEMO MODE"}</span></div>` : `<div class="sidebar-bottom"><span class="sidebar-tip-icon"><i data-lucide="shield-check"></i></span><span>Prepared, not<br>alarmed.</span></div>`}
       <button class="sidebar-close icon-button" id="sidebar-close" aria-label="Close navigation"><i data-lucide="x"></i></button>`;
