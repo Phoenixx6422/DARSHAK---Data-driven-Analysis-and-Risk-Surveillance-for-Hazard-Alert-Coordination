@@ -128,10 +128,22 @@ async function initializeHome() {
       document.getElementById("alert-title").textContent = "No active alerts";
       document.getElementById("alert-description").textContent = "There are no high or critical alerts for your area right now. Check back for updates.";
       hero.querySelector(".carousel-dots").hidden = true;
+      const heroMapBtn = document.getElementById("hero-view-map-btn");
+      if (heroMapBtn) heroMapBtn.href = "map.html";
     } else {
       document.getElementById("alert-kicker").textContent = `${String(alert.level || "ACTIVE").toUpperCase()} WEATHER ALERT`;
       document.getElementById("alert-title").textContent = alert.title;
       document.getElementById("alert-description").textContent = alert.description;
+      const heroMapBtn = document.getElementById("hero-view-map-btn");
+      if (heroMapBtn) {
+        const text = `${alert.title || ""} ${alert.description || ""}`.toLowerCase();
+        const targetLayer = text.includes("flood") ? "Flood"
+          : (text.includes("landslide") ? "Landslide"
+          : (text.includes("earthquake") ? "Earthquake"
+          : (text.includes("cyclone") ? "Cyclone"
+          : (text.includes("rain") ? "Rainfall" : ""))));
+        heroMapBtn.href = targetLayer ? `map.html?layer=${encodeURIComponent(targetLayer)}` : "map.html";
+      }
       mountHeroCyclone();
     }
   } else {
@@ -226,6 +238,8 @@ async function updateHomeLocation(latitude, longitude, labelName) {
 
     if (miniMapApi) {
       miniMapApi.setUserLocation({ location: labelName, name: labelName, lat: latitude, lng: longitude });
+      const fullLink = document.getElementById("mini-map-full-link");
+      if (fullLink) fullLink.href = `map.html?location=${encodeURIComponent(labelName)}`;
     }
 
     if (statusEl) {
@@ -699,6 +713,7 @@ function initializeMiniMap(initialProfile) {
 function initializeHeroMapIntro(mapApi) {
   const stage = document.getElementById("mini-map-stage");
   const slot = document.getElementById("mini-map-slot");
+  const backdrop = document.getElementById("intro-backdrop");
   const hud = document.getElementById("intro-hud");
   const skipBtn = document.getElementById("skip-intro-btn");
   if (!stage || !slot || !mapApi) return;
@@ -708,6 +723,7 @@ function initializeHeroMapIntro(mapApi) {
 
   let finished = false;
   let morphTimer = null;
+  let hudFadeTimer = null;
   let endTimer = null;
   let pumpTimer = null;
 
@@ -715,21 +731,37 @@ function initializeHeroMapIntro(mapApi) {
     if (finished) return;
     finished = true;
     window.clearTimeout(morphTimer);
+    window.clearTimeout(hudFadeTimer);
     window.clearTimeout(endTimer);
     window.clearInterval(pumpTimer);
     document.body.classList.remove("intro-map-active", "intro-map-morphing");
+    if (backdrop) backdrop.hidden = true;
+    if (hud) {
+      hud.hidden = true;
+      hud.style.display = "none";
+      hud.style.opacity = "0";
+    }
     stage.style.top = "";
     stage.style.left = "";
     stage.style.width = "";
     stage.style.height = "";
     stage.style.borderRadius = "";
-    if (hud) hud.hidden = true;
-    window.requestAnimationFrame(() => mapApi.invalidateAndFit(true));
+    if (stage.parentElement !== slot) slot.appendChild(stage);
+    const refreshMini = () => mapApi.invalidateAndFit(true);
+    if (typeof window.requestAnimationFrame === "function") window.requestAnimationFrame(refreshMini);
+    else refreshMini();
   }
 
-  const topOffset = window.innerWidth <= 760 ? 112 : 126;
+  // Detach stage into document.body so no card backdrop-filter traps position: fixed
+  document.body.appendChild(stage);
+  const topOffset = window.innerWidth <= 760 ? 114 : 128;
+  if (backdrop) backdrop.hidden = false;
   document.body.classList.add("intro-map-active");
-  if (hud) hud.hidden = false;
+  if (hud) {
+    hud.hidden = false;
+    hud.style.display = "flex";
+    hud.style.opacity = "1";
+  }
   stage.style.top = `${topOffset}px`;
   stage.style.left = "20px";
   stage.style.width = "calc(100vw - 40px)";
@@ -750,6 +782,10 @@ function initializeHeroMapIntro(mapApi) {
     stage.style.borderRadius = "11px";
     pumpTimer = window.setInterval(() => mapApi.invalidateAndFit(true), 220);
   }, 2000);
+
+  hudFadeTimer = window.setTimeout(() => {
+    if (!finished && hud) hud.style.opacity = "0";
+  }, 3900);
 
   endTimer = window.setTimeout(finishIntro, 5000);
 }

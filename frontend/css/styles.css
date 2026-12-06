@@ -113,8 +113,8 @@ h1, h2 { font-family: var(--heading); letter-spacing: -.4px; }
 .alert-hero.no-alert .pulse-dot::after { border-color: rgba(112,221,180,.65); }
 .alert-hero.no-alert::after { display: none; }
 .alert-hero.no-alert h2 { font-size: 22px; }
-.alert-hero.no-alert p { margin-bottom: 0; }
-.alert-hero.no-alert .button { display: none; }
+.alert-hero.no-alert p { margin-bottom: 14px; }
+.alert-hero.no-alert .button { display: inline-flex; }
 .alert-art { position: absolute; z-index: 1; width: 185px; height: 185px; right: 6%; top: 1px; display: grid; place-items: center; opacity: .95; pointer-events: none; }
 .cyclone-hero-canvas { display: block; border-radius: 50%; filter: drop-shadow(0 0 18px rgba(72, 175, 232, .22)); }
 
@@ -819,18 +819,35 @@ body.intro-map-active .mini-map-stage {
     box-shadow 2.5s ease;
 }
 
+.intro-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 910;
+  background: rgba(235, 244, 252, 0.56);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 1.8s cubic-bezier(.22,1,.36,1);
+}
+body.intro-map-active .intro-backdrop { opacity: 1; pointer-events: auto; }
+body.intro-map-active.intro-map-morphing .intro-backdrop { opacity: 0; pointer-events: none; }
+.intro-backdrop[hidden] { display: none !important; }
+
 .intro-map-hud {
   position: absolute;
   z-index: 700;
   top: 14px;
   left: 14px;
-  right: 14px;
+  right: 58px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   pointer-events: none;
+  transition: opacity .35s ease;
 }
+.intro-map-hud[hidden], body:not(.intro-map-active) .intro-map-hud { display: none !important; }
 .intro-hud-pill {
   pointer-events: auto;
   display: inline-flex;
