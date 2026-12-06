@@ -81,7 +81,10 @@
       L.circleMarker([zone.lat, zone.lng], {
         radius: zone.level === "Critical" ? 9 : 7,
         color: "#fff", weight: 2, fillColor: color, fillOpacity: 0.93
-      }).bindPopup(`<div class="zone-popup"><strong>${escapeLocalHtml(zone.name)}</strong><span>SafetyScore: ${escapeLocalHtml(zone.score)} / 100</span><br><span>Risk level: ${escapeLocalHtml(zone.level)}</span></div>`).addTo(group);
+      }).bindTooltip(
+        `<strong>${escapeLocalHtml(zone.name)}</strong><br>SafetyScore: <b>${escapeLocalHtml(zone.score)}/100</b> (${escapeLocalHtml(zone.level)})`,
+        { sticky: true, direction: "top", className: "glass-stat-tooltip" }
+      ).bindPopup(`<div class="zone-popup"><strong>${escapeLocalHtml(zone.name)}</strong><span>SafetyScore: ${escapeLocalHtml(zone.score)} / 100</span><br><span>Risk level: ${escapeLocalHtml(zone.level)}</span></div>`).addTo(group);
     });
   }
 
@@ -232,7 +235,10 @@
 
       L.circleMarker([z.lat, z.lng], {
         radius: 7, color: "#fff", weight: 2, fillColor: c, fillOpacity: 0.95
-      }).bindPopup(
+      }).bindTooltip(
+        `<strong>${escapeLocalHtml(z.name)}</strong><br>Flood Risk: <b>${escapeLocalHtml(z.flood_risk_score)}%</b> (${escapeLocalHtml(z.level)})<br>Discharge: ${escapeLocalHtml(z.river_discharge_m3s)} m³/s`,
+        { sticky: true, direction: "top", className: "glass-stat-tooltip" }
+      ).bindPopup(
         `<div class="zone-popup"><strong>${escapeLocalHtml(z.name)}</strong><span>Flood Risk: ${escapeLocalHtml(z.flood_risk_score)}% · ${escapeLocalHtml(z.level)}</span></div>`
       ).addTo(group);
     });
@@ -265,7 +271,10 @@
 
       L.circleMarker([z.lat, z.lng], {
         radius: 7, color: "#fff", weight: 2, fillColor: c, fillOpacity: 0.95
-      }).addTo(group);
+      }).bindTooltip(
+        `<strong>${escapeLocalHtml(z.name)}</strong><br>Landslide Risk: <b>${escapeLocalHtml(z.landslide_risk_score)}%</b> (${escapeLocalHtml(z.level)})<br>Slope: ${escapeLocalHtml(z.slope_deg)}° · Rain: ${escapeLocalHtml(z.rainfall_24h_mm)} mm`,
+        { sticky: true, direction: "top", className: "glass-stat-tooltip" }
+      ).addTo(group);
     });
   }
 
@@ -415,6 +424,10 @@
       btn.classList.toggle("is-active", tectonicVisible);
       btn.setAttribute("aria-pressed", String(tectonicVisible));
     }
+    document.querySelectorAll("[data-bubble-tectonic]").forEach(el => {
+      el.classList.toggle("is-active", tectonicVisible);
+      el.setAttribute("aria-pressed", String(tectonicVisible));
+    });
   }
 
   function addEarthquakeRegion(group) {
@@ -657,7 +670,7 @@
     const resolvedName = layerDefinitions.some(l => l.name === name) ? name : "Risk Zones";
     currentLayer = resolvedName;
 
-    document.querySelectorAll(".layer-nav-item, .h-layer-pill").forEach(button => {
+    document.querySelectorAll(".layer-nav-item, .h-layer-pill, .bubble-pill[data-layer]").forEach(button => {
       const active = button.dataset.layer === resolvedName;
       button.classList.toggle("is-active", active);
       button.setAttribute("aria-pressed", String(active));
@@ -768,14 +781,25 @@
   function populateLayerMenu() {
     const menu = document.getElementById("layers-menu");
     const toggle = document.getElementById("layers-toggle");
-    const hWrap = document.getElementById("map-horizontal-layers");
+    const bubble = document.getElementById("map-floating-bubble");
 
     menu.innerHTML = layerDefinitions.map(layer => `<button type="button" data-layer="${escapeLocalHtml(layer.name)}" class="${layer.name === currentLayer ? "is-active" : ""}"><i data-lucide="${layer.icon}"></i>${escapeLocalHtml(layer.label)}</button>`).join("");
-    if (hWrap) {
-      hWrap.innerHTML = layerDefinitions.map(layer => `<button type="button" class="h-layer-pill ${layer.name === currentLayer ? "is-active" : ""}" data-layer="${escapeLocalHtml(layer.name)}" aria-pressed="${layer.name === currentLayer}"><i data-lucide="${layer.icon}"></i><span>${escapeLocalHtml(layer.label)}</span></button>`).join("");
-      hWrap.addEventListener("click", event => {
-        const btn = event.target.closest("button[data-layer]");
-        if (btn) updateActiveLayer(btn.dataset.layer);
+    if (bubble) {
+      bubble.innerHTML =
+        layerDefinitions.map(layer =>
+          `<button type="button" class="bubble-pill ${layer.name === currentLayer ? "is-active" : ""}" data-layer="${escapeLocalHtml(layer.name)}" aria-pressed="${layer.name === currentLayer}"><i data-lucide="${layer.icon}"></i><span>${escapeLocalHtml(layer.label === "General Live Map" ? "Hazard Map" : layer.label)}</span></button>`
+        ).join("") +
+        `<span class="bubble-sep" aria-hidden="true"></span>` +
+        `<button type="button" class="bubble-pill is-tectonic ${tectonicVisible ? "is-active" : ""}" data-bubble-tectonic="true" aria-pressed="${tectonicVisible}"><i data-lucide="layers"></i><span>Tectonic Plates</span></button>`;
+      bubble.addEventListener("click", event => {
+        const layerBtn = event.target.closest("button[data-layer]");
+        if (layerBtn) {
+          updateActiveLayer(layerBtn.dataset.layer);
+          return;
+        }
+        if (event.target.closest("[data-bubble-tectonic]")) {
+          setTectonicVisible(!tectonicVisible);
+        }
       });
     }
 

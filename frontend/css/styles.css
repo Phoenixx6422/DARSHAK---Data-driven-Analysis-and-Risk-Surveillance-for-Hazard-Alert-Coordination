@@ -603,11 +603,11 @@ h1, h2 { font-family: var(--heading); letter-spacing: -.4px; }
    DARSHAK GLASSMORPHISM, HORIZONTAL OPTIONS, 5s INTRO & HAZARD PANELS
    ===================================================================== */
 :root {
-  --glass-bg: rgba(255, 255, 255, 0.68);
-  --glass-bg-strong: rgba(255, 255, 255, 0.82);
-  --glass-border: rgba(255, 255, 255, 0.68);
-  --glass-line: rgba(186, 206, 232, 0.42);
-  --glass-shadow: 0 10px 34px rgba(15, 36, 68, 0.085), inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  --glass-bg: rgba(255, 255, 255, 0.46);
+  --glass-bg-strong: rgba(255, 255, 255, 0.68);
+  --glass-border: rgba(255, 255, 255, 0.72);
+  --glass-line: rgba(186, 206, 232, 0.45);
+  --glass-shadow: 0 12px 36px rgba(15, 36, 68, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.78);
 }
 
 html, body {
@@ -620,10 +620,10 @@ html, body {
 }
 
 .topbar.glass-topbar {
-  background: rgba(255, 255, 255, 0.72);
-  border-bottom: 1px solid rgba(214, 228, 246, 0.65);
-  backdrop-filter: blur(22px) saturate(170%);
-  -webkit-backdrop-filter: blur(22px) saturate(170%);
+  background: rgba(255, 255, 255, 0.46);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.68);
+  backdrop-filter: blur(24px) saturate(190%);
+  -webkit-backdrop-filter: blur(24px) saturate(190%);
 }
 
 .topbar-search {
@@ -714,10 +714,10 @@ html, body {
 
 /* Desktop layout with frosted vertical sidebar & glassmorphism */
 .sidebar.glass-sidebar {
-  background: rgba(255, 255, 255, 0.66);
-  border-right: 1px solid rgba(206, 222, 242, 0.55);
-  backdrop-filter: blur(20px) saturate(165%);
-  -webkit-backdrop-filter: blur(20px) saturate(165%);
+  background: rgba(255, 255, 255, 0.44);
+  border-right: 1px solid rgba(255, 255, 255, 0.65);
+  backdrop-filter: blur(22px) saturate(185%);
+  -webkit-backdrop-filter: blur(22px) saturate(185%);
   overflow-y: auto;
   scrollbar-width: none;
 }
@@ -776,12 +776,95 @@ html, body {
   display: inline-block;
   padding: 2px 7px;
   border-radius: 999px;
-  background: rgba(15, 23, 42, 0.82);
+  background: rgba(15, 23, 42, 0.78);
   color: #fde68a;
   border: 1px solid rgba(251, 191, 36, 0.55);
   font-size: 9px;
   font-weight: 700;
   white-space: nowrap;
+  backdrop-filter: blur(8px);
+}
+
+/* ArtificialAnalysis-inspired Floating Translucent Glass Bubble Hover Menu Over Map */
+.map-floating-bubble {
+  position: absolute;
+  z-index: 620;
+  top: 13px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 140px);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.34);
+  border: 1px solid rgba(255, 255, 255, 0.76);
+  box-shadow: 0 10px 32px rgba(15, 36, 68, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(22px) saturate(195%);
+  -webkit-backdrop-filter: blur(22px) saturate(195%);
+}
+.map-floating-bubble::-webkit-scrollbar { display: none; }
+.bubble-pill {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #1e293b;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background .18s ease, color .18s ease, transform .15s ease, box-shadow .18s ease;
+}
+.bubble-pill svg { width: 13px; height: 13px; }
+.bubble-pill:hover {
+  background: rgba(255, 255, 255, 0.58);
+  color: #0f172a;
+  transform: translateY(-1px);
+}
+.bubble-pill.is-active {
+  background: rgba(255, 255, 255, 0.86);
+  color: #1d4ed8;
+  box-shadow: 0 3px 10px rgba(29, 78, 216, 0.16);
+}
+.bubble-pill.is-tectonic.is-active {
+  background: rgba(220, 38, 38, 0.86);
+  color: #ffffff;
+}
+.bubble-sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 3px;
+  flex: 0 0 auto;
+  background: rgba(100, 116, 139, 0.3);
+}
+.map-layer-label { top: 62px !important; }
+
+/* Floating frosted stats bubble tooltip on hover over map markers */
+.leaflet-tooltip.glass-stat-tooltip {
+  padding: 7px 11px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.72) !important;
+  border: 1px solid rgba(255, 255, 255, 0.88) !important;
+  box-shadow: 0 10px 26px rgba(15, 36, 68, 0.18) !important;
+  backdrop-filter: blur(18px) saturate(185%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(185%) !important;
+  color: #0f172a;
+  font-family: var(--font);
+  font-size: 11px;
+  line-height: 1.4;
+}
+.leaflet-tooltip.glass-stat-tooltip::before { display: none; }
+@media (max-width: 760px) {
+  .map-floating-bubble { max-width: calc(100% - 20px); top: 10px; }
+  .map-layer-label { top: 56px !important; }
 }
 
 .card, .location-prompt-card, .notification-popover, .layers-menu, .map-legend, .map-layer-label {
@@ -863,12 +946,12 @@ body.intro-map-active .mini-map-stage {
   border: 1px solid rgba(255, 255, 255, 0.75);
   box-shadow: 0 30px 90px rgba(15, 35, 68, 0.34);
   transition:
-    top 2.5s cubic-bezier(0.22, 1, 0.36, 1),
-    left 2.5s cubic-bezier(0.22, 1, 0.36, 1),
-    width 2.5s cubic-bezier(0.22, 1, 0.36, 1),
-    height 2.5s cubic-bezier(0.22, 1, 0.36, 1),
-    border-radius 2.5s cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 2.5s ease;
+    top 2.25s cubic-bezier(0.22, 1, 0.36, 1),
+    left 2.25s cubic-bezier(0.22, 1, 0.36, 1),
+    width 2.25s cubic-bezier(0.22, 1, 0.36, 1),
+    height 2.25s cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 2.25s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 2.25s ease;
 }
 
 .intro-backdrop {

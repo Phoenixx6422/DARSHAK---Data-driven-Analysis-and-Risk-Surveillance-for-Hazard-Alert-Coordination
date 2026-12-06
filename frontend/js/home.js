@@ -82,7 +82,7 @@ async function initializeHome() {
   const initialLng = savedLoc ? savedLoc.lng : 78.1;
 
   miniMapApi = initializeMiniMap(savedLoc);
-  initializeHeroMapIntro(miniMapApi);
+  initializeHeroMapIntro(miniMapApi, savedLoc);
 
   const [alertRes, profileRes, newsRes, scoreRes, weatherRes] = await Promise.allSettled([
     getActiveAlert(),
@@ -641,6 +641,19 @@ function initializeMiniMap(initialProfile) {
       });
     }
   }
+  function zoomOutToIndia(durationSec = 2.2) {
+    map.invalidateSize({ animate: false });
+    if (outlineBounds && typeof map.flyToBounds === "function") {
+      map.flyToBounds(outlineBounds, {
+        duration: durationSec,
+        easeLinearity: 0.18,
+        padding: [22, 22],
+        maxZoom: 5.0
+      });
+    } else if (typeof map.flyTo === "function") {
+      map.flyTo([22.5, 79.5], 4.6, { duration: durationSec, easeLinearity: 0.18 });
+    }
+  }
   window.__darshakMiniOutlineSetter = (bounds) => { outlineBounds = bounds; };
   Promise.all([getIndiaBoundaries(), getIndiaOutline()]).then(([boundaries, outline]) => {
     L.geoJSON(boundaries, {
@@ -662,7 +675,10 @@ function initializeMiniMap(initialProfile) {
       style: { color: "#174765", weight: 2.8, opacity: 0.98, fillColor: "#b9d1da", fillOpacity: 0.08 }
     }).addTo(map);
     if (window.__darshakMiniOutlineSetter) window.__darshakMiniOutlineSetter(outlineLayer.getBounds());
-    map.fitBounds(outlineLayer.getBounds(), { padding: [8, 8], maxZoom: document.body.classList.contains("intro-map-active") ? 5.4 : 4.5 });
+    if (window.__darshakMiniOutlineSetter) window.__darshakMiniOutlineSetter(outlineLayer.getBounds());
+    if (!document.body.classList.contains("intro-map-active")) {
+      map.fitBounds(outlineLayer.getBounds(), { padding: [8, 8], maxZoom: 4.5 });
+    }
   }).catch(() => {});
 
   Promise.allSettled([getRiskZones("Risk Zones"), getCycloneTrack()]).then(([zoneTask, trackTask]) => {
@@ -707,10 +723,10 @@ function initializeMiniMap(initialProfile) {
 
   if (initialProfile) setUserLocation(initialProfile);
 
-  return { setUserLocation, invalidateAndFit, map };
+  return { setUserLocation, invalidateAndFit, zoomOutToIndia, map };
 }
 
-function initializeHeroMapIntro(mapApi) {
+function initializeHeroMapIntro(mapApi, initialLoc) {
   const stage = document.getElementById("mini-map-stage");
   const slot = document.getElementById("mini-map-slot");
   const backdrop = document.getElementById("intro-backdrop");
@@ -722,6 +738,7 @@ function initializeHeroMapIntro(mapApi) {
   if (reducedMotion || window.innerWidth < 520) return;
 
   let finished = false;
+  let flyTimer = null;
   let morphTimer = null;
   let hudFadeTimer = null;
   let endTimer = null;
@@ -730,6 +747,7 @@ function initializeHeroMapIntro(mapApi) {
   function finishIntro() {
     if (finished) return;
     finished = true;
+    window.clearTimeout(flyTimer);
     window.clearTimeout(morphTimer);
     window.clearTimeout(hudFadeTimer);
     window.clearTimeout(endTimer);
@@ -752,25 +770,43 @@ function initializeHeroMapIntro(mapApi) {
     else refreshMini();
   }
 
+  const focusLat = initialLoc && Number.isFinite(Number(initialLoc.lat)) ? Number(initialLoc.lat) : 16.216;
+  const focusLng = initialLoc && Number.isFinite(Number(initialLoc.lng)) ? Number(initialLoc.lng) : 77.3566;
+
   // Detach stage into document.body so no card backdrop-filter traps position: fixed
   document.body.appendChild(stage);
-  const topOffset = window.innerWidth <= 760 ? 74 : 86;
+  const topOffset = window.innerWidth <= 760 ? 74 : 84;
   if (backdrop) backdrop.hidden = false;
   document.body.classList.add("intro-map-active");
   if (hud) {
     hud.hidden = false;
     hud.style.display = "flex";
     hud.style.opacity = "1";
+    const pill = hud.querySelector(".intro-hud-pill");
+    if (pill) pill.innerHTML = '<span class="pulse-dot"></span> Darshac Earth · Zooming out to India overview';
   }
   stage.style.top = `${topOffset}px`;
   stage.style.left = "20px";
   stage.style.width = "calc(100vw - 40px)";
   stage.style.height = `calc(100vh - ${topOffset + 20}px)`;
-  stage.style.borderRadius = "20px";
-  window.setTimeout(() => mapApi.invalidateAndFit(false), 60);
+  stage.style.borderRadius = "22px";
+
+  // t = 0s: start zoomed in on Indian location like Google Earth
+  if (mapApi.map && typeof mapApi.map.setView === "function") {
+    mapApi.map.invalidateSize({ animate: false });
+    mapApi.map.setView([focusLat, focusLng], 9.2, { animate: false });
+  }
 
   if (skipBtn) skipBtn.addEventListener("click", finishIntro, { once: true });
 
+  // t = 0.25s -> 2.55s: smooth Google Earth zoom-out across India
+  flyTimer = window.setTimeout(() => {
+    if (!finished && typeof mapApi.zoomOutToIndia === "function") {
+      mapApi.zoomOutToIndia(2.25);
+    }
+  }, 240);
+
+  // t = 2.65s -> 4.95s: smoothly minimize and glide down to the Mini Map slot
   morphTimer = window.setTimeout(() => {
     if (finished) return;
     const rect = slot.getBoundingClientRect();
@@ -781,13 +817,13 @@ function initializeHeroMapIntro(mapApi) {
     stage.style.height = `${rect.height}px`;
     stage.style.borderRadius = "11px";
     pumpTimer = window.setInterval(() => mapApi.invalidateAndFit(true), 220);
-  }, 2000);
+  }, 2650);
 
   hudFadeTimer = window.setTimeout(() => {
     if (!finished && hud) hud.style.opacity = "0";
-  }, 3900);
+  }, 4000);
 
-  endTimer = window.setTimeout(finishIntro, 5000);
+  endTimer = window.setTimeout(finishIntro, 5050);
 }
 
 function initializeGovtFeed() {
