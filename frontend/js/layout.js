@@ -56,19 +56,27 @@
     { id: "Rainfall", label: "Precipitation", icon: "cloud-rain" },
     { id: "Flood", label: "Flood Risk", icon: "waves" },
     { id: "Landslide", label: "Landslide", icon: "mountain" },
-    { id: "Earthquake", label: "Earthquake", icon: "activity" },
+    { id: "Earthquake", label: "Earthquake & Tectonics", icon: "activity" },
     { id: "Cyclone", label: "Cyclone", icon: "tornado" },
     { id: "Wind", label: "Wind", icon: "wind" },
     { id: "Pressure", label: "Pressure", icon: "gauge" }
   ];
 
+  const mapPageNav = [
+    { id: "home", label: "Home", href: "index.html", icon: "house", active: false },
+    { id: "map", label: "View Map", href: "map.html", icon: "map", active: true },
+    { id: "news", label: "News", href: "news.html", icon: "newspaper", active: false },
+    { id: "profile", label: "Profile", href: "profile.html", icon: "user-round", active: false }
+  ];
+  const primaryList = page === "map" ? mapPageNav : horizontalItems;
+
   if (sidebar) {
     sidebar.className = `sidebar glass-sidebar ${page === "map" ? "sidebar-map" : ""}`;
     sidebar.innerHTML = `
       <nav class="primary-nav" aria-label="Main navigation">
-        ${horizontalItems.map(item => `<a class="nav-item ${item.active ? "is-active" : ""}" href="${item.href}" data-vnav="${item.id}" ${item.active ? 'aria-current="page"' : ""}><i data-lucide="${item.icon}"></i><span>${item.label}</span></a>`).join("")}
+        ${primaryList.map(item => `<a class="nav-item ${item.active ? "is-active" : ""}" href="${item.href}" data-vnav="${item.id}" ${item.active ? 'aria-current="page"' : ""}><i data-lucide="${item.icon}"></i><span>${item.label}</span></a>`).join("")}
       </nav>
-      ${page === "map" ? `<div class="sidebar-divider"></div><p class="sidebar-section-label">MAP LAYERS</p><nav class="layer-nav" aria-label="Map layers">${layers.map((layer, index) => `<button class="layer-nav-item ${(currentMapLayer === layer.id || (!currentMapLayer && index === 0)) ? "is-active" : ""}" data-layer="${layer.id}" type="button" aria-pressed="${currentMapLayer === layer.id || (!currentMapLayer && index === 0)}"><i data-lucide="${layer.icon}"></i><span>${layer.label}</span></button>`).join("")}</nav><div class="sidebar-bottom"><span class="online-dot"></span><span>${isLiveBackend ? "LIVE API MODE" : "DEMO MODE"}</span></div>` : `<div class="sidebar-bottom"><span class="sidebar-tip-icon"><i data-lucide="shield-check"></i></span><span>Prepared, not<br>alarmed.</span></div>`}
+      ${page === "map" ? `<div class="sidebar-divider"></div><p class="sidebar-section-label">DISASTER LAYERS</p><nav class="layer-nav" aria-label="Map layers">${layers.map((layer, index) => `<button class="layer-nav-item ${(currentMapLayer === layer.id || (!currentMapLayer && index === 0)) ? "is-active" : ""}" data-layer="${layer.id}" type="button" aria-pressed="${currentMapLayer === layer.id || (!currentMapLayer && index === 0)}"><i data-lucide="${layer.icon}"></i><span>${layer.label}</span></button>`).join("")}</nav><div class="sidebar-bottom"><span class="online-dot"></span><span>${isLiveBackend ? "LIVE API MODE" : "DEMO MODE"}</span></div>` : `<div class="sidebar-bottom"><span class="sidebar-tip-icon"><i data-lucide="shield-check"></i></span><span>Prepared, not<br>alarmed.</span></div>`}
       <button class="sidebar-close icon-button" id="sidebar-close" aria-label="Close navigation"><i data-lucide="x"></i></button>`;
   }
 

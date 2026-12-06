@@ -4,7 +4,7 @@
     { name: "Rainfall", label: "Precipitation", icon: "cloud-rain" },
     { name: "Flood", label: "Flood Risk", icon: "waves" },
     { name: "Landslide", label: "Landslide", icon: "mountain" },
-    { name: "Earthquake", label: "Earthquake", icon: "activity" },
+    { name: "Earthquake", label: "Earthquake & Tectonics", icon: "activity" },
     { name: "Cyclone", label: "Cyclone", icon: "tornado" },
     { name: "Wind", label: "Wind", icon: "wind" },
     { name: "Pressure", label: "Pressure", icon: "gauge" }
@@ -30,7 +30,10 @@
   let earthquakeData = null;
   let activeSim = typeof getActiveSimulation === "function" ? getActiveSimulation() : null;
   let searchMarker;
+  let clickMarker;
   let indiaStateLayer;
+  let tectonicLayer = null;
+  let tectonicVisible = false;
   let mapLayerControl;
   let locationWasSearched = false;
   const layerCache = {};
@@ -264,6 +267,154 @@
         radius: 7, color: "#fff", weight: 2, fillColor: c, fillOpacity: 0.95
       }).addTo(group);
     });
+  }
+
+  const TECTONIC_FAULTS = [
+    {
+      name: "Main Himalayan Thrust (Indian–Eurasian Plate)",
+      rate: "~45–50 mm/yr continental collision",
+      color: "#dc2626",
+      weight: 3.2,
+      dash: null,
+      coords: [[35.2, 73.5], [34.1, 74.8], [32.6, 76.2], [31.0, 77.8], [29.9, 79.8], [28.3, 83.2], [27.4, 86.5], [27.1, 89.2], [27.6, 92.8], [28.6, 95.8]]
+    },
+    {
+      name: "Indo-Burman & Andaman–Sumatra Trench (Indian–Burma Plate)",
+      rate: "Active oblique subduction trench",
+      color: "#b91c1c",
+      weight: 3,
+      dash: "8 5",
+      coords: [[27.6, 95.8], [25.2, 94.6], [22.5, 93.4], [18.5, 93.0], [14.2, 92.6], [11.5, 92.2], [8.2, 93.1], [6.2, 94.5]]
+    },
+    {
+      name: "Sulaiman–Kirthar Plate Margin (Western Transform)",
+      rate: "Left-lateral transform plate boundary",
+      color: "#ea580c",
+      weight: 2.6,
+      dash: "6 5",
+      coords: [[35.2, 73.5], [33.5, 70.8], [31.0, 69.5], [28.2, 67.5], [25.2, 66.8]]
+    },
+    {
+      name: "Kutch Rift & Allah Bund Active Fault (Zone V)",
+      rate: "Intracratonic compressive fault",
+      color: "#f97316",
+      weight: 2.4,
+      dash: "4 4",
+      coords: [[23.9, 68.8], [23.6, 70.4], [23.2, 71.4]]
+    },
+    {
+      name: "Narmada–Son Lineament Fault Zone",
+      rate: "Central Indian paleo-rift fault",
+      color: "#d97706",
+      weight: 2,
+      dash: "5 6",
+      coords: [[21.8, 72.8], [22.5, 76.2], [23.2, 79.8], [24.1, 82.6]]
+    }
+  ];
+
+  const BIS_ZONE_BANDS = [
+    { name: "BIS Seismic Zone V · Himalayan West (J&K/HP/UK)", zone: "Zone V (Very High)", color: "#dc2626", center: [32.3, 77.2], radius: 240000 },
+    { name: "BIS Seismic Zone V · Northeast India (Assam/Arunachal)", zone: "Zone V (Very High)", color: "#dc2626", center: [26.8, 93.2], radius: 260000 },
+    { name: "BIS Seismic Zone V · Andaman & Nicobar Arc", zone: "Zone V (Very High)", color: "#dc2626", center: [11.6, 92.7], radius: 230000 },
+    { name: "BIS Seismic Zone V · Kutch Rift (Gujarat)", zone: "Zone V (Very High)", color: "#dc2626", center: [23.4, 70.2], radius: 145000 },
+    { name: "BIS Seismic Zone IV · Delhi–NCR & Gangetic Foothills", zone: "Zone IV (High)", color: "#f97316", center: [28.4, 78.6], radius: 220000 },
+    { name: "BIS Seismic Zone IV · Bihar–Nepal Border", zone: "Zone IV (High)", color: "#f97316", center: [26.4, 86.2], radius: 190000 },
+    { name: "BIS Seismic Zone IV · Koyna–Konkan", zone: "Zone IV (High)", color: "#f97316", center: [17.4, 73.8], radius: 110000 },
+    { name: "BIS Seismic Zone III · West Coast & Narmada", zone: "Zone III (Moderate)", color: "#eab308", center: [21.5, 75.5], radius: 220000 }
+  ];
+
+  function inferBisZoneClient(lat, lon) {
+    if ((lat >= 24.5 && lat <= 29.5 && lon >= 89.5 && lon <= 97.5)
+      || (lat >= 6.5 && lat <= 14.5 && lon >= 91.5 && lon <= 94.5)
+      || (lat >= 22.8 && lat <= 24.6 && lon >= 68.5 && lon <= 71.5)
+      || (lat >= 30.0 && lat <= 35.5 && lon >= 73.5 && lon <= 80.5)) {
+      return { zone: 5, label: "Zone V (Very High Damage Risk)" };
+    }
+    if ((lat >= 26.0 && lat <= 32.5 && lon >= 74.5 && lon <= 89.5)
+      || (lat >= 16.8 && lat <= 18.2 && lon >= 73.2 && lon <= 74.5)) {
+      return { zone: 4, label: "Zone IV (High Damage Risk)" };
+    }
+    if ((lat >= 18.5 && lat <= 23.0 && lon >= 71.5 && lon <= 76.5)
+      || (lat >= 11.0 && lat <= 17.5 && lon >= 79.0 && lon <= 83.5)) {
+      return { zone: 3, label: "Zone III (Moderate Damage Risk)" };
+    }
+    return { zone: 2, label: "Zone II (Low Seismic Risk · Stable Shield)" };
+  }
+
+  function haversineKm(lat1, lon1, lat2, lon2) {
+    const toRad = d => (d * Math.PI) / 180;
+    const R = 6371;
+    const dLat = toRad(lat2 - lat1);
+    const dLon = toRad(lon2 - lon1);
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+    return 2 * R * Math.asin(Math.min(1, Math.sqrt(a)));
+  }
+
+  function nearestTectonicFault(lat, lng) {
+    let best = { name: "Indian Craton Interior", distKm: 999 };
+    TECTONIC_FAULTS.forEach(fault => {
+      fault.coords.forEach(([fLat, fLng]) => {
+        const d = haversineKm(lat, lng, fLat, fLng);
+        if (d < best.distKm) best = { name: fault.name, distKm: Math.round(d) };
+      });
+    });
+    return best;
+  }
+
+  function buildTectonicOverlay() {
+    if (tectonicLayer) return tectonicLayer;
+    const group = L.layerGroup();
+
+    BIS_ZONE_BANDS.forEach(band => {
+      L.circle(band.center, {
+        radius: band.radius,
+        color: band.color,
+        weight: 1.3,
+        opacity: 0.55,
+        fillColor: band.color,
+        fillOpacity: 0.10,
+        dashArray: "4 4"
+      }).bindPopup(`<div class="zone-popup"><strong>${escapeLocalHtml(band.name)}</strong><span>${escapeLocalHtml(band.zone)}</span></div>`).addTo(group);
+    });
+
+    TECTONIC_FAULTS.forEach(fault => {
+      L.polyline(fault.coords, {
+        color: fault.color,
+        weight: fault.weight,
+        opacity: 0.9,
+        dashArray: fault.dash || undefined
+      }).bindPopup(
+        `<div class="zone-popup"><strong>${escapeLocalHtml(fault.name)}</strong><span>${escapeLocalHtml(fault.rate)}</span></div>`
+      ).addTo(group);
+
+      const mid = fault.coords[Math.floor(fault.coords.length / 2)];
+      L.marker(mid, {
+        icon: L.divIcon({
+          className: "tectonic-label-wrap",
+          iconSize: [140, 20],
+          iconAnchor: [70, 10],
+          html: `<span class="tectonic-label">${escapeLocalHtml(fault.name.split("(")[0].trim())}</span>`
+        }),
+        interactive: false
+      }).addTo(group);
+    });
+
+    tectonicLayer = group;
+    return tectonicLayer;
+  }
+
+  function setTectonicVisible(visible) {
+    tectonicVisible = Boolean(visible);
+    const layer = buildTectonicOverlay();
+    if (map && typeof map.addLayer === "function" && typeof map.removeLayer === "function") {
+      if (tectonicVisible) layer.addTo(map);
+      else map.removeLayer(layer);
+    }
+    const btn = document.getElementById("toggle-tectonic-btn");
+    if (btn) {
+      btn.classList.toggle("is-active", tectonicVisible);
+      btn.setAttribute("aria-pressed", String(tectonicVisible));
+    }
   }
 
   function addEarthquakeRegion(group) {
@@ -537,8 +688,16 @@
     refreshIcons();
 
     await ensureLayerData(resolvedName);
+    if (currentLayer !== resolvedName) return;
     if (activeOverlay) map.removeLayer(activeOverlay);
     activeOverlay = buildLayer(resolvedName).addTo(map);
+    if (resolvedName === "Earthquake") setTectonicVisible(true);
+    if (window.history && window.history.replaceState) {
+      const nextUrl = new URL(window.location.href);
+      if (resolvedName === "Risk Zones") nextUrl.searchParams.delete("layer");
+      else nextUrl.searchParams.set("layer", resolvedName);
+      window.history.replaceState({}, "", nextUrl.toString());
+    }
     updateLiveData(resolvedName);
     renderHazardAnalysisPanel(resolvedName);
   }
@@ -825,6 +984,42 @@
     }
 
     await addSavedLocationPathway();
+    if (mapLayerControl && typeof mapLayerControl.addOverlay === "function") {
+      mapLayerControl.addOverlay(buildTectonicOverlay(), "Tectonic Plates & Seismic Zones");
+    }
+    const tectonicBtn = document.getElementById("toggle-tectonic-btn");
+    if (tectonicBtn) {
+      tectonicBtn.addEventListener("click", () => setTectonicVisible(!tectonicVisible));
+    }
+    if (typeof map.on === "function") {
+      map.on("click", async e => {
+        if (!e || !e.latlng) return;
+        const cLat = Number(e.latlng.lat);
+        const cLng = Number(e.latlng.lng);
+        if (!Number.isFinite(cLat) || !Number.isFinite(cLng)) return;
+        setTectonicVisible(true);
+        activeLat = cLat;
+        activeLng = cLng;
+        updateLiveData(currentLayer);
+        const bis = inferBisZoneClient(cLat, cLng);
+        const nearFault = nearestTectonicFault(cLat, cLng);
+        if (!clickMarker) {
+          clickMarker = L.marker([cLat, cLng]).addTo(map);
+        } else {
+          clickMarker.setLatLng([cLat, cLng]);
+        }
+        let scoreLine = "";
+        try {
+          const s = await getSafetyScore(cLat, cLng);
+          if (s) scoreLine = `<br><span>Live SafetyScore: <b>${escapeLocalHtml(s.score)}/100</b> (${escapeLocalHtml(s.level)})</span>`;
+        } catch (_) {}
+        clickMarker.bindPopup(
+          `<div class="zone-popup"><strong>Seismic &amp; Tectonic Inspector (${cLat.toFixed(2)}°N, ${cLng.toFixed(2)}°E)</strong>` +
+          `<span>BIS Seismic: <b>${escapeLocalHtml(bis.label)}</b></span><br>` +
+          `<span>Nearest Plate Fault: ${escapeLocalHtml(nearFault.name)} (~${nearFault.distKm} km)</span>${scoreLine}</div>`
+        ).openPopup();
+      });
+    }
     await updateActiveLayer(currentLayer);
 
     const resetBtn = document.getElementById("map-reset-realtime-btn");

@@ -736,12 +736,52 @@ html, body {
   }
   .sidebar.sidebar-map {
     top: 72px;
-    width: 88px;
+    width: 215px;
+    align-items: stretch;
+    padding: 18px 14px 14px;
   }
+  .sidebar-map .primary-nav, .sidebar-map .layer-nav {
+    width: 100%;
+    align-items: stretch;
+    gap: 4px;
+  }
+  .sidebar-map .nav-item, .sidebar-map .layer-nav-item {
+    width: auto;
+    min-height: 40px;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 11px;
+    padding: 0 12px;
+    font-size: 12.5px;
+  }
+  .sidebar-map .sidebar-divider { width: 100%; margin: 10px 0; }
+  .sidebar-map .sidebar-section-label { margin: 0 0 6px 12px; font-size: 9px; }
+  .sidebar-map .sidebar-bottom { justify-content: flex-start; padding: 12px 10px 4px; font-size: 10px; }
   .sidebar-map + .map-page-content {
-    width: calc(100% - 88px);
-    margin-left: 88px;
+    width: calc(100% - 215px);
+    margin-left: 215px;
   }
+}
+.map-toolbar {
+  position: relative;
+  z-index: 950;
+}
+#toggle-tectonic-btn.is-active {
+  color: #ffffff !important;
+  background: linear-gradient(135deg, #b91c1c 0%, #ea580c 100%) !important;
+  border-color: transparent !important;
+}
+.tectonic-label-wrap { background: transparent; border: 0; pointer-events: none; }
+.tectonic-label {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.82);
+  color: #fde68a;
+  border: 1px solid rgba(251, 191, 36, 0.55);
+  font-size: 9px;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 .card, .location-prompt-card, .notification-popover, .layers-menu, .map-legend, .map-layer-label {

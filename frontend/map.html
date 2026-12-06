@@ -41,6 +41,9 @@
           <button type="button" id="map-reset-realtime-btn" class="button" style="display: none; padding: 6px 12px; background: #059669; color: #fff; border: none; border-radius: 8px; font-size: 0.82rem; font-weight: 600; cursor: pointer; align-items: center; gap: 5px;">
             <i data-lucide="rotate-ccw"></i> Go Back to Real-Time Data
           </button>
+          <button type="button" id="toggle-tectonic-btn" class="button button-white" aria-pressed="false" title="Toggle Indian Tectonic Plates & BIS Seismic Zones">
+            <i data-lucide="layers"></i> Tectonic &amp; Seismic
+          </button>
           <span class="simulated-badge"><span></span> Live API Data</span>
           <div class="layers-menu-wrap">
             <button id="layers-toggle" class="button button-white"><i data-lucide="layers-2"></i> Layers <i data-lucide="chevron-down"></i></button>
@@ -48,8 +51,6 @@
           </div>
         </div>
       </div>
-
-      <div id="map-horizontal-layers" class="map-horizontal-layers" aria-label="Hazard and Map Layer Switcher"></div>
 
       <div class="map-canvas-wrap">
         <div id="risk-map" class="risk-map" aria-label="Interactive India-focused live hazard risk map"></div>
