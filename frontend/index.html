@@ -111,13 +111,13 @@
       <section class="card map-card">
         <div class="section-title">
           <div><p class="eyebrow">REGIONAL OUTLOOK</p><h2>Mini Map</h2></div>
-          <div style="display:flex;align-items:center;gap:10px;"><button type="button" id="mini-map-satellite-btn" class="text-button" aria-pressed="false" title="Toggle Satellite Imagery"><i data-lucide="satellite"></i> Satellite</button><a id="mini-map-full-link" class="text-link" href="map.html">View Full Map <i data-lucide="arrow-right"></i></a></div>
+          <div style="display:flex;align-items:center;gap:10px;"><button type="button" id="mini-map-satellite-btn" class="text-button" aria-pressed="false" title="Toggle Satellite Imagery"><i data-lucide="satellite"></i> Satellite</button><a id="mini-map-full-link" class="text-link mini-map-full-btn" href="map.html" role="button"><span>View Full Map</span> <i data-lucide="arrow-right"></i></a></div>
         </div>
         <div id="mini-map-slot" class="mini-map-slot">
           <div id="mini-map-stage" class="mini-map-stage">
             <div id="intro-hud" class="intro-map-hud" hidden>
               <span class="intro-hud-pill"><span class="pulse-dot"></span> Live India Surveillance Overview · Minimizing to dashboard</span>
-              <button type="button" id="skip-intro-btn" class="intro-skip-btn">Skip Intro →</button>
+              <div style="display:flex;align-items:center;gap:8px;pointer-events:auto;"><a id="intro-full-map-link" href="map.html" class="intro-skip-btn" style="background:#2563eb;border-color:rgba(147,197,253,0.7);text-decoration:none;">View Full Map →</a><button type="button" id="skip-intro-btn" class="intro-skip-btn">Skip Intro →</button></div>
             </div>
             <div id="mini-map" class="mini-map" aria-label="India-focused live risk map"></div>
           </div>

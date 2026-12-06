@@ -284,8 +284,11 @@ async function updateHomeLocation(latitude, longitude, labelName) {
 
     if (miniMapApi) {
       miniMapApi.setUserLocation({ location: resolvedName, name: resolvedName, lat: latitude, lng: longitude });
+      const targetHref = `map.html?location=${encodeURIComponent(resolvedName)}`;
       const fullLink = document.getElementById("mini-map-full-link");
-      if (fullLink) fullLink.href = `map.html?location=${encodeURIComponent(resolvedName)}`;
+      if (fullLink) fullLink.href = targetHref;
+      const introFullLink = document.getElementById("intro-full-map-link");
+      if (introFullLink) introFullLink.href = targetHref;
     }
 
     if (statusEl) {
@@ -800,6 +803,17 @@ function initializeMiniMap(initialProfile) {
 
   if (initialProfile) setUserLocation(initialProfile);
 
+  const fullMapLink = document.getElementById("mini-map-full-link");
+  if (fullMapLink) {
+    fullMapLink.addEventListener("click", ev => {
+      if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      const target = fullMapLink.getAttribute("href") || "map.html";
+      window.location.href = target;
+    });
+  }
+
   return { setUserLocation, invalidateAndFit, zoomOutToIndia, map };
 }
 
@@ -875,6 +889,9 @@ function initializeHeroMapIntro(mapApi, initialLoc) {
   }
 
   if (skipBtn) skipBtn.addEventListener("click", finishIntro, { once: true });
+  window.addEventListener("pageshow", ev => {
+    if (ev && ev.persisted) finishIntro();
+  });
 
   // t = 0.25s -> 2.55s: smooth Google Earth zoom-out across India
   flyTimer = window.setTimeout(() => {
