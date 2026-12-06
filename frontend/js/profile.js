@@ -111,9 +111,23 @@
     document.getElementById("blood-group-input").value = data.bloodGroup || "Unknown";
     setRequiredText("other-info-display", data.otherInfo);
     document.getElementById("other-info-input").value = data.otherInfo || "";
-    ["smsAlerts", "emailAlerts", "appAlerts"].forEach(key => {
-      form.elements[key].checked = Boolean(data.preferences && data.preferences[key]);
-    });
+    if (form.elements.appAlerts) {
+      form.elements.appAlerts.checked = Boolean(data.preferences && data.preferences.appAlerts);
+    }
+    const rawLoc = String(data.location || "").trim();
+    const locLooksLikeCoords = !rawLoc || /^(Coordinates|Area|Selected Coordinates|Your GPS Position|India \()/i.test(rawLoc) || /^[-+]?\d/.test(rawLoc);
+    if (locLooksLikeCoords && selectedLocation && Number.isFinite(selectedLocation.lat) && Number.isFinite(selectedLocation.lng) && typeof reverseGeocodeLocation === "function") {
+      reverseGeocodeLocation(selectedLocation.lat, selectedLocation.lng).then(rev => {
+        if (rev && rev.name) {
+          selectedLocation = { name: rev.name, lat: selectedLocation.lat, lng: selectedLocation.lng };
+          profile = { ...profile, location: rev.name };
+          document.getElementById("location-display").textContent = rev.name;
+          document.getElementById("location-display").classList.remove("field-required");
+          document.getElementById("location-input").value = rev.name;
+          initializeLocationMap(selectedLocation);
+        }
+      }).catch(() => {});
+    }
     renderFamilyContacts(data.familyContacts || []);
     initializeLocationMap(selectedLocation);
   }
@@ -200,7 +214,36 @@
   }
 
   function buildUpdatedProfile() {
-    const locationInput = document.getElementById("location-input");
+    const detectLocBtn = document.getElementById("detect-location-button");
+  if (detectLocBtn && navigator.geolocation) {
+    detectLocBtn.addEventListener("click", () => {
+      detectLocBtn.disabled = true;
+      detectLocBtn.textContent = "Detecting...";
+      navigator.geolocation.getCurrentPosition(async pos => {
+        detectLocBtn.disabled = false;
+        detectLocBtn.innerHTML = '<i data-lucide="crosshair"></i> Use Current Location';
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        let resolvedName = `${lat.toFixed(2)}°N, ${lng.toFixed(2)}°E`;
+        if (typeof reverseGeocodeLocation === "function") {
+          try {
+            const rev = await reverseGeocodeLocation(lat, lng);
+            if (rev && rev.name) resolvedName = rev.name;
+          } catch (_) {}
+        }
+        selectLocation({ name: resolvedName, lat, lng });
+        showFormError("");
+        showToast(`Current location set: ${resolvedName}`);
+        if (window.lucide) window.lucide.createIcons();
+      }, err => {
+        detectLocBtn.disabled = false;
+        detectLocBtn.innerHTML = '<i data-lucide="crosshair"></i> Use Current Location';
+        showToast(`GPS unavailable: ${err.message}`, true);
+        if (window.lucide) window.lucide.createIcons();
+      }, { timeout: 7000 });
+    });
+  }
+  const locationInput = document.getElementById("location-input");
     const location = locationInput.hidden ? profile.location : locationInput.value.trim();
     const matchingSelection = selectedLocation &&
       location.toLowerCase() === selectedLocation.name.toLowerCase();
@@ -216,9 +259,7 @@
       bloodGroup: document.getElementById("blood-group-input").hidden ? profile.bloodGroup : document.getElementById("blood-group-input").value,
       otherInfo: document.getElementById("other-info-input").hidden ? profile.otherInfo : document.getElementById("other-info-input").value.trim(),
       preferences: {
-        smsAlerts: form.elements.smsAlerts.checked,
-        emailAlerts: form.elements.emailAlerts.checked,
-        appAlerts: form.elements.appAlerts.checked
+        appAlerts: Boolean(form.elements.appAlerts && form.elements.appAlerts.checked)
       }
     };
   }
@@ -332,7 +373,7 @@
       showFormError("");
       document.getElementById("edit-profile-button").innerHTML = '<i data-lucide="pencil"></i> Edit Profile';
       if (window.lucide) window.lucide.createIcons();
-      showToast((typeof USE_MOCK !== "undefined" && !USE_MOCK) ? "Profile details saved." : "Profile details saved locally (demo mode).");
+      showToast((typeof USE_MOCK !== "undefined" && !USE_MOCK) ? "Emergency & profile details saved to cloud." : "Profile details saved locally (demo mode).");
     } catch (error) {
       showFormError(error.message);
     }
@@ -357,7 +398,7 @@
       profile = await saveProfile({ ...profile, familyContacts: contacts });
       renderFamilyContacts(profile.familyContacts);
       dialog.close();
-      showToast((typeof USE_MOCK !== "undefined" && !USE_MOCK) ? "Family contacts saved." : "Family contacts saved locally (demo mode).");
+      showToast((typeof USE_MOCK !== "undefined" && !USE_MOCK) ? "Emergency & family contacts saved to cloud." : "Family contacts saved locally (demo mode).");
     } catch (error) {
       showToast(error.message, true);
     }

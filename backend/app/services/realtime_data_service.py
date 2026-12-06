@@ -47,11 +47,51 @@ def _deg_to_compass(deg: float) -> str:
     return dirs[ix]
 
 
+_FALLBACK_INDIAN_CITIES = [
+    {"name": "Raichur, Karnataka", "lat": 16.2160, "lng": 77.3566},
+    {"name": "Bengaluru, Karnataka", "lat": 12.9716, "lng": 77.5946},
+    {"name": "Hyderabad, Telangana", "lat": 17.3850, "lng": 78.4867},
+    {"name": "Mumbai, Maharashtra", "lat": 19.0760, "lng": 72.8777},
+    {"name": "New Delhi, Delhi", "lat": 28.6139, "lng": 77.2090},
+    {"name": "Chennai, Tamil Nadu", "lat": 13.0827, "lng": 80.2707},
+    {"name": "Kolkata, West Bengal", "lat": 22.5726, "lng": 88.3639},
+    {"name": "Lucknow, Uttar Pradesh", "lat": 26.8467, "lng": 80.9462},
+    {"name": "Pune, Maharashtra", "lat": 18.5204, "lng": 73.8567},
+    {"name": "Ahmedabad, Gujarat", "lat": 23.0225, "lng": 72.5714},
+    {"name": "Jaipur, Rajasthan", "lat": 26.9124, "lng": 75.7873},
+    {"name": "Kochi, Kerala", "lat": 9.9312, "lng": 76.2673},
+    {"name": "Guwahati, Assam", "lat": 26.1445, "lng": 91.7362},
+    {"name": "Bhubaneswar, Odisha", "lat": 20.2961, "lng": 85.8245},
+    {"name": "Patna, Bihar", "lat": 25.5941, "lng": 85.1376},
+    {"name": "Visakhapatnam, Andhra Pradesh", "lat": 17.6868, "lng": 83.2185},
+    {"name": "Nagpur, Maharashtra", "lat": 21.1458, "lng": 79.0882},
+    {"name": "Bhopal, Madhya Pradesh", "lat": 23.2599, "lng": 77.4126},
+    {"name": "Dehradun, Uttarakhand", "lat": 30.3165, "lng": 78.0322},
+    {"name": "Shimla, Himachal Pradesh", "lat": 31.1048, "lng": 77.1734},
+]
+
+
+def _nearest_indian_city(lat: float, lon: float) -> str:
+    best = None
+    best_dist = float("inf")
+    for city in _FALLBACK_INDIAN_CITIES:
+        d = ((lat - city["lat"]) ** 2 + (lon - city["lng"]) ** 2) ** 0.5
+        if d < best_dist:
+            best_dist = d
+            best = city
+    if best and best_dist <= 0.35:
+        return best["name"]
+    if best and best_dist <= 4.0:
+        return f"Near {best['name']}"
+    return f"India ({lat:.2f}°N, {lon:.2f}°E)"
+
+
 class RealtimeDataService:
     def __init__(self, timeout: int = 5):
         self.timeout = timeout
         self.cache_ttl = 300  # 5 minutes cache
         self.weather_cache: Dict[str, Dict[str, Any]] = {}
+        self.reverse_cache: Dict[str, str] = {}
         self.news_cache: List[Dict[str, Any]] = []
         self.news_cache_ts: float = 0.0
         self.zones_cache: List[Dict[str, Any]] = []
@@ -66,6 +106,44 @@ class RealtimeDataService:
         self.landslide_cache_ts: float = 0.0
         self.earthquake_cache: Optional[Dict[str, Any]] = None
         self.earthquake_cache_ts: float = 0.0
+
+    def reverse_geocode_name(self, lat: float, lon: float) -> str:
+        """Resolve human-readable City, State name from coordinates via Nominatim + nearest city fallback."""
+        key = f"{round(float(lat), 2):.2f}_{round(float(lon), 2):.2f}"
+        if key in self.reverse_cache:
+            return self.reverse_cache[key]
+        try:
+            url = (
+                f"https://nominatim.openstreetmap.org/reverse?format=jsonv2"
+                f"&lat={float(lat)}&lon={float(lon)}&addressdetails=1"
+            )
+            req = urllib.request.Request(url, headers={"User-Agent": "PDEWS-DARSHak/1.0"})
+            with urllib.request.urlopen(req, timeout=2.5) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+                addr = data.get("address") or {}
+                place = (
+                    addr.get("city")
+                    or addr.get("town")
+                    or addr.get("village")
+                    or addr.get("suburb")
+                    or addr.get("municipality")
+                    or addr.get("county")
+                    or addr.get("state_district")
+                )
+                state = addr.get("state") or addr.get("state_district")
+                if place and state and place != state:
+                    label = f"{place}, {state}"
+                    self.reverse_cache[key] = label
+                    return label
+                if place or state:
+                    label = place or state
+                    self.reverse_cache[key] = label
+                    return label
+        except Exception:
+            pass
+        fallback = _nearest_indian_city(float(lat), float(lon))
+        self.reverse_cache[key] = fallback
+        return fallback
 
     def _parse_open_meteo_payload(self, data: Dict[str, Any]) -> Dict[str, Any]:
         current = data.get("current", {})
@@ -185,7 +263,7 @@ class RealtimeDataService:
             level = "Low"
 
         return {
-            "name": f"Area ({lat:.2f}, {lon:.2f})",
+            "name": self.reverse_geocode_name(lat, lon),
             "lat": lat,
             "lng": lon,
             "score": round(safety_score),
@@ -416,7 +494,7 @@ class RealtimeDataService:
         """
         w = self.fetch_live_weather(lat, lon)
         now_str = f"Live ({w.get('timestamp', 'Just now')})"
-        loc_str = f"{round(lat, 2)}°N, {round(lon, 2)}°E"
+        loc_str = self.reverse_geocode_name(lat, lon)
         daily_rain = float(w.get("daily_rain_mm", 0.0))
         pressure_val = float(w.get("raw_pressure_hpa", 1012.0))
 

@@ -585,7 +585,7 @@ _profile_store = {
     "emergencyContact": "Emergency contact: +91 112",
     "bloodGroup": "B+",
     "otherInfo": "Asthma medication in emergency kit",
-    "preferences": {"smsAlerts": True, "emailAlerts": True, "appAlerts": True}
+    "preferences": {"appAlerts": True}
 }
 
 # Risk zone data shared by multiple frontend endpoints
@@ -713,27 +713,47 @@ def get_earthquake_analysis_endpoint():
 from starlette.requests import Request as StarletteRequest
 
 
+def _resolve_user_key(explicit_key: Optional[str] = None, payload: Optional[dict] = None) -> str:
+    raw = (
+        explicit_key
+        or (payload or {}).get("userKey")
+        or (payload or {}).get("email")
+        or (payload or {}).get("phone")
+        or "default"
+    )
+    cleaned = str(raw).strip().lower()
+    return cleaned or "default"
+
+
 @app.get("/profile")
-def get_profile_frontend():
+def get_profile_frontend(userKey: Optional[str] = None):
     """Frontend expects full profile with familyContacts, preferences, lat/lng, etc."""
     import copy
-    persisted = storage_manager.load_profile()
+    key = _resolve_user_key(userKey)
+    persisted = storage_manager.load_profile(key)
+    out = copy.deepcopy(_profile_store)
     if persisted:
-        _profile_store.update(persisted)
-    return copy.deepcopy(_profile_store)
+        out.update(persisted)
+    out["userKey"] = key
+    out["cloud_persisted"] = True
+    return out
 
 
 @app.put("/profile")
-async def save_profile_put(request: StarletteRequest):
-    """Accept the frontend's full profile JSON and persist it to SQLite."""
+async def save_profile_put(request: StarletteRequest, userKey: Optional[str] = None):
+    """Accept the frontend's full profile + emergency JSON and persist per-user to cloud/SQLite."""
     import copy
     body = await request.json()
-    _profile_store.update(body)
+    key = _resolve_user_key(userKey, body)
+    existing = storage_manager.load_profile(key) or copy.deepcopy(_profile_store)
+    merged = {**existing, **body, "userKey": key, "cloud_persisted": True}
+    if key == "default":
+        _profile_store.update(merged)
     try:
-        storage_manager.save_profile(_profile_store)
+        storage_manager.save_profile(merged, user_key=key)
     except Exception:
         pass
-    return copy.deepcopy(_profile_store)
+    return copy.deepcopy(merged)
 
 
 class SupportMessagePayload(BaseModel):
@@ -838,6 +858,13 @@ _KNOWN_INDIAN_LOCATIONS = [
     {"name": "Nellore, Andhra Pradesh", "lat": 14.4426, "lng": 79.9865},
     {"name": "Kakinada, Andhra Pradesh", "lat": 16.9891, "lng": 82.2475},
 ]
+
+
+@app.get("/locations/reverse")
+def reverse_indian_location_endpoint(lat: float = 21.2, lng: float = 78.1):
+    """Reverse geocode coordinates to a human-readable Indian location name."""
+    name = realtime_service.reverse_geocode_name(lat, lng)
+    return {"name": name, "lat": float(lat), "lng": float(lng)}
 
 
 @app.get("/locations/search")

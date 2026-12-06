@@ -99,6 +99,14 @@ class StorageManager:
                     profile_json TEXT NOT NULL
                 )
             """)
+            # Table 4b: Per-user Cloud Profile & Emergency Store
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS user_profiles_cloud (
+                    user_key TEXT PRIMARY KEY,
+                    updated_at TEXT NOT NULL,
+                    profile_json TEXT NOT NULL
+                )
+            """)
             # Table 5: Support / Contact Messages
             cursor.execute("""
                 CREATE TABLE IF NOT EXISTS support_messages (
@@ -220,24 +228,38 @@ class StorageManager:
         self._append_json(NOTIFICATION_JSON_PATH, notif)
         return row_id
 
-    def save_profile(self, profile_data: Dict[str, Any]) -> None:
+    def save_profile(self, profile_data: Dict[str, Any], user_key: str = "default") -> None:
         ts = datetime.now(timezone.utc).isoformat()
+        clean_key = (user_key or "default").strip().lower() or "default"
+        payload_json = json.dumps(profile_data)
         with self._get_connection() as conn:
             cursor = conn.cursor()
             cursor.execute("""
-                INSERT INTO user_profile_store (id, updated_at, profile_json)
-                VALUES (1, ?, ?)
-                ON CONFLICT(id) DO UPDATE SET
+                INSERT INTO user_profiles_cloud (user_key, updated_at, profile_json)
+                VALUES (?, ?, ?)
+                ON CONFLICT(user_key) DO UPDATE SET
                     updated_at = excluded.updated_at,
                     profile_json = excluded.profile_json
-            """, (ts, json.dumps(profile_data)))
+            """, (clean_key, ts, payload_json))
+            if clean_key == "default":
+                cursor.execute("""
+                    INSERT INTO user_profile_store (id, updated_at, profile_json)
+                    VALUES (1, ?, ?)
+                    ON CONFLICT(id) DO UPDATE SET
+                        updated_at = excluded.updated_at,
+                        profile_json = excluded.profile_json
+                """, (ts, payload_json))
             conn.commit()
 
-    def load_profile(self) -> Optional[Dict[str, Any]]:
+    def load_profile(self, user_key: str = "default") -> Optional[Dict[str, Any]]:
+        clean_key = (user_key or "default").strip().lower() or "default"
         with self._get_connection() as conn:
             cursor = conn.cursor()
-            cursor.execute("SELECT profile_json FROM user_profile_store WHERE id = 1")
+            cursor.execute("SELECT profile_json FROM user_profiles_cloud WHERE user_key = ?", (clean_key,))
             row = cursor.fetchone()
+            if not row and clean_key == "default":
+                cursor.execute("SELECT profile_json FROM user_profile_store WHERE id = 1")
+                row = cursor.fetchone()
             if row and row[0]:
                 try:
                     return json.loads(row[0])

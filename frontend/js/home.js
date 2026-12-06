@@ -115,8 +115,34 @@ async function initializeHome() {
       getWeather(profileLat, profileLng)
     ]);
   }
+  let resolvedHomeLabel = (profile && profile.location) || (savedLoc && savedLoc.name) || (finalScoreRes.status === "fulfilled" && finalScoreRes.value && finalScoreRes.value.name) || "";
+  const looksLikeCoords = !resolvedHomeLabel || /^(Coordinates|Area|Selected Coordinates|Your GPS Position|India \()/i.test(resolvedHomeLabel) || /^[-+]?\d/.test(resolvedHomeLabel.trim());
+  if (looksLikeCoords && typeof reverseGeocodeLocation === "function") {
+    reverseGeocodeLocation(profileLat, profileLng).then(rev => {
+      if (rev && rev.name) {
+        setHomeCurrentLocationLabel(rev.name);
+        if (miniMapApi) miniMapApi.setUserLocation({ location: rev.name, name: rev.name, lat: profileLat, lng: profileLng });
+      }
+    }).catch(() => {});
+  } else {
+    setHomeCurrentLocationLabel(resolvedHomeLabel);
+  }
   if (miniMapApi && profile && profile.lat != null && profile.lng != null) {
-    miniMapApi.setUserLocation(profile);
+    miniMapApi.setUserLocation({ ...profile, location: resolvedHomeLabel || profile.location });
+  }
+  if (navigator.geolocation && navigator.permissions && typeof navigator.permissions.query === "function") {
+    navigator.permissions.query({ name: "geolocation" }).then(perm => {
+      if (perm && perm.state === "granted") {
+        navigator.geolocation.getCurrentPosition(async pos => {
+          const gLat = pos.coords.latitude;
+          const gLng = pos.coords.longitude;
+          const gName = await resolveHumanLocationName(gLat, gLng, "");
+          const inputEl = document.getElementById("custom-location-input");
+          if (inputEl && !inputEl.value.trim()) inputEl.value = gName;
+          updateHomeLocation(gLat, gLng, gName);
+        }, () => {}, { timeout: 6000 });
+      }
+    }).catch(() => {});
   }
 
   if (alertRes.status === "fulfilled") {
@@ -204,11 +230,31 @@ async function initializeHome() {
   refreshIcons();
 }
 
+function setHomeCurrentLocationLabel(name) {
+  const el = document.getElementById("home-current-location");
+  if (el && name) el.textContent = name;
+}
+
+async function resolveHumanLocationName(lat, lng, candidate) {
+  const raw = String(candidate || "").trim();
+  const isCoordLike = !raw || /^(Coordinates|Area|Selected Coordinates|Your GPS Position|India \()/i.test(raw) || /^[-+]?\d/.test(raw);
+  if (!isCoordLike) return raw;
+  if (typeof reverseGeocodeLocation === "function") {
+    try {
+      const rev = await reverseGeocodeLocation(lat, lng);
+      if (rev && rev.name) return rev.name;
+    } catch (_) {}
+  }
+  return raw || `${Number(lat).toFixed(2)}°N, ${Number(lng).toFixed(2)}°E`;
+}
+
 async function updateHomeLocation(latitude, longitude, labelName) {
+  const resolvedName = await resolveHumanLocationName(latitude, longitude, labelName);
+  setHomeCurrentLocationLabel(resolvedName);
   const statusEl = document.getElementById("location-eval-status");
   if (statusEl) {
     statusEl.style.display = "block";
-    statusEl.textContent = `Evaluating live multi-hazard risk for ${labelName} (${latitude.toFixed(2)}, ${longitude.toFixed(2)})...`;
+    statusEl.textContent = `Evaluating live multi-hazard risk for ${resolvedName} (${latitude.toFixed(2)}°N, ${longitude.toFixed(2)}°E)...`;
   }
 
   try {
@@ -237,15 +283,15 @@ async function updateHomeLocation(latitude, longitude, labelName) {
     }
 
     if (miniMapApi) {
-      miniMapApi.setUserLocation({ location: labelName, name: labelName, lat: latitude, lng: longitude });
+      miniMapApi.setUserLocation({ location: resolvedName, name: resolvedName, lat: latitude, lng: longitude });
       const fullLink = document.getElementById("mini-map-full-link");
-      if (fullLink) fullLink.href = `map.html?location=${encodeURIComponent(labelName)}`;
+      if (fullLink) fullLink.href = `map.html?location=${encodeURIComponent(resolvedName)}`;
     }
 
     if (statusEl) {
-      statusEl.textContent = `Live data active for ${labelName}. Risk level: ${scoreRes ? scoreRes.level : 'Updated'}.`;
+      statusEl.textContent = `Live data active for ${resolvedName}. Risk level: ${scoreRes ? scoreRes.level : 'Updated'}.`;
     }
-    showToast(`Updated conditions for ${labelName}!`);
+    showToast(`Updated conditions for ${resolvedName}!`);
   } catch (err) {
     if (statusEl) statusEl.textContent = `Error evaluating location: ${err.message}`;
     showToast(`Could not evaluate location: ${err.message}`, true);
@@ -266,7 +312,9 @@ function setupLocationEvaluator() {
     if (coordMatch) {
       const lat = parseFloat(coordMatch[1]);
       const lon = parseFloat(coordMatch[2]);
-      updateHomeLocation(lat, lon, `Coordinates (${lat}, ${lon})`);
+      const placeName = await resolveHumanLocationName(lat, lon, "");
+      document.getElementById("custom-location-input").value = placeName;
+      updateHomeLocation(lat, lon, placeName);
       return;
     }
 
@@ -296,13 +344,14 @@ function setupLocationEvaluator() {
       gpsBtn.disabled = true;
       gpsBtn.textContent = "Detecting GPS...";
       navigator.geolocation.getCurrentPosition(
-        (pos) => {
+        async (pos) => {
           gpsBtn.disabled = false;
           gpsBtn.innerHTML = '<i data-lucide="crosshair"></i> Use My GPS';
           const lat = pos.coords.latitude;
           const lon = pos.coords.longitude;
-          document.getElementById("custom-location-input").value = `${lat.toFixed(3)}, ${lon.toFixed(3)}`;
-          updateHomeLocation(lat, lon, "Your GPS Position");
+          const placeName = await resolveHumanLocationName(lat, lon, "");
+          document.getElementById("custom-location-input").value = placeName;
+          updateHomeLocation(lat, lon, placeName);
           refreshIcons();
         },
         (err) => {

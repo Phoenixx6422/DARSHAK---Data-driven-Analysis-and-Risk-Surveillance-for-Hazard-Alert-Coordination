@@ -9,5 +9,7 @@
   "emergencyContact": "",
   "bloodGroup": "",
   "otherInfo": "",
-  "preferences": { "smsAlerts": false, "emailAlerts": false, "appAlerts": false }
+  "preferences": {
+    "appAlerts": false
+  }
 }

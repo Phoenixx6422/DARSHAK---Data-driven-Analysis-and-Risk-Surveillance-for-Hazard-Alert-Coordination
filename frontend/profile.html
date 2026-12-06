@@ -50,7 +50,7 @@
             <div class="location-field">
               <div class="field-icon"><i data-lucide="map-pin"></i></div>
               <div class="location-info"><span class="field-label">Location</span><strong id="location-display"></strong><small id="location-coordinates" class="location-coordinates"></small></div>
-              <button type="button" id="change-location-button" class="text-button">Change Location</button>
+              <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;"><button type="button" id="detect-location-button" class="text-button"><i data-lucide="crosshair"></i> Use Current Location</button><button type="button" id="change-location-button" class="text-button">Change Location</button></div>
               <div id="location-preview" class="location-preview" aria-label="Map preview of saved location"></div>
               <label class="sr-only" for="location-input">Saved location</label><input id="location-input" name="location" class="location-input" list="location-options" autocomplete="off" placeholder="Search any place in India" hidden>
               <datalist id="location-options"><option value="Lucknow, Uttar Pradesh"><option value="Agra, Uttar Pradesh"><option value="New Delhi, Delhi"><option value="Mumbai, Maharashtra"><option value="Kolkata, West Bengal"><option value="Chennai, Tamil Nadu"><option value="Bengaluru, Karnataka"><option value="Guwahati, Assam"></datalist>
@@ -67,7 +67,7 @@
         </section>
 
         <section class="card profile-section">
-          <div class="section-title"><div><p class="eyebrow">BE READY TOGETHER</p><h2>Emergency Information</h2></div><i class="section-symbol" data-lucide="heart-pulse"></i></div>
+          <div class="section-title"><div><p class="eyebrow">CLOUD EMERGENCY VAULT</p><h2>Emergency Information</h2></div><i class="section-symbol" data-lucide="cloud"></i></div>
           <div class="emergency-row"><div class="field-icon icon-violet"><i data-lucide="users-round"></i></div><div class="field-body"><span class="field-label">Family Contacts</span><div id="family-list" class="family-list"></div></div><button type="button" id="manage-family-button" class="text-button">Add / Edit</button></div>
           <div class="emergency-row"><div class="field-icon icon-red"><i data-lucide="phone-call"></i></div><div class="field-body"><span class="field-label">Emergency Contacts</span><strong id="emergency-contact-display"></strong><input id="emergency-contact-input" name="emergencyContact" hidden></div><button type="button" id="edit-emergency-button" class="text-button">Edit</button></div>
           <div class="emergency-row"><div class="field-icon icon-red"><i data-lucide="droplet"></i></div><div class="field-body"><span class="field-label">Blood Group</span><strong id="blood-group-display"></strong><select id="blood-group-input" name="bloodGroup" hidden><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option><option>O+</option><option>O-</option><option>Unknown</option></select></div><button type="button" id="edit-blood-button" class="text-button">Edit</button></div>
@@ -75,9 +75,7 @@
           <div class="preference-block">
             <div><p class="field-label">Alert preferences</p><p class="muted-copy">Choose how you’d like to receive emergency notifications.</p></div>
             <div class="toggle-list">
-              <label class="toggle-option"><span><i data-lucide="message-circle"></i> SMS alerts</span><input type="checkbox" name="smsAlerts"><span class="toggle-switch"></span></label>
-              <label class="toggle-option"><span><i data-lucide="mail"></i> Email alerts</span><input type="checkbox" name="emailAlerts"><span class="toggle-switch"></span></label>
-              <label class="toggle-option"><span><i data-lucide="bell"></i> App notifications</span><input type="checkbox" name="appAlerts"><span class="toggle-switch"></span></label>
+              <label class="toggle-option"><span><i data-lucide="bell"></i> Notifications</span><input type="checkbox" name="appAlerts"><span class="toggle-switch"></span></label>
               <label class="toggle-option"><span><i data-lucide="moon"></i> Dark mode</span><input type="checkbox" id="dark-mode-pref" name="darkModePref"><span class="toggle-switch"></span></label>
             </div>
           </div>

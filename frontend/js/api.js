@@ -445,6 +445,71 @@ async function searchIndianLocation(query) {
   return location;
 }
 
+const reverseGeocodeCache = {};
+
+function findNearestLocalPlace(lat, lng) {
+  let best = null;
+  let bestDist = Infinity;
+  for (const loc of getLocations()) {
+    const d = Math.hypot(Number(lat) - loc.lat, Number(lng) - loc.lng);
+    if (d < bestDist) {
+      bestDist = d;
+      best = loc;
+    }
+  }
+  if (best && bestDist <= 0.35) return best.name;
+  if (best && bestDist <= 4.0) return `Near ${best.name}`;
+  return `India (${Number(lat).toFixed(2)}°N, ${Number(lng).toFixed(2)}°E)`;
+}
+
+async function reverseGeocodeLocation(lat, lng) {
+  const nLat = Number(lat);
+  const nLng = Number(lng);
+  if (!Number.isFinite(nLat) || !Number.isFinite(nLng)) return null;
+  const cacheKey = `${nLat.toFixed(2)}_${nLng.toFixed(2)}`;
+  if (reverseGeocodeCache[cacheKey]) return reverseGeocodeCache[cacheKey];
+
+  if (!USE_MOCK) {
+    try {
+      const res = await requestApi(`/locations/reverse?lat=${encodeURIComponent(nLat)}&lng=${encodeURIComponent(nLng)}`);
+      if (res && res.name) {
+        reverseGeocodeCache[cacheKey] = res;
+        return res;
+      }
+    } catch (_) {}
+  }
+
+  const canFetchOnline =
+    typeof fetch === "function" &&
+    (typeof window === "undefined" || !window.location || window.location.protocol !== "file:");
+  if (canFetchOnline) {
+    try {
+      const url = new URL("https://nominatim.openstreetmap.org/reverse");
+      url.searchParams.set("format", "jsonv2");
+      url.searchParams.set("lat", String(nLat));
+      url.searchParams.set("lon", String(nLng));
+      url.searchParams.set("addressdetails", "1");
+      const resp = await fetch(url.toString());
+      if (resp.ok) {
+        const data = await resp.json();
+        const addr = (data && data.address) || {};
+        const place = addr.city || addr.town || addr.village || addr.suburb || addr.municipality || addr.county || addr.state_district;
+        const state = addr.state || addr.state_district;
+        const name = (place && state && place !== state) ? `${place}, ${state}` : (place || state);
+        if (name) {
+          const out = { name, lat: nLat, lng: nLng };
+          reverseGeocodeCache[cacheKey] = out;
+          return out;
+        }
+      }
+    } catch (_) {}
+  }
+
+  const fallback = { name: findNearestLocalPlace(nLat, nLng), lat: nLat, lng: nLng };
+  reverseGeocodeCache[cacheKey] = fallback;
+  return fallback;
+}
+
 async function requestApi(path, options) {
   if (!BASE_URL) throw new Error("Connect a backend by setting DARSHAK_API_BASE_URL before disabling mock data.");
   let response;
@@ -515,23 +580,46 @@ async function getCycloneTrack() {
   return apiGet("/cyclone/track", "cyclone-track.json");
 }
 
+function getProfileUserKey() {
+  const session = getSession();
+  const raw = (session && (session.email || session.phone || session.sub)) || "default";
+  return String(raw).trim().toLowerCase() || "default";
+}
+
 async function getProfile() {
   if (!USE_MOCK) {
-    let remote = {};
-    try { remote = await requestApi("/profile"); } catch (_) {}
+    const userKey = getProfileUserKey();
+    let remote = null;
+    try {
+      remote = await requestApi(`/profile?userKey=${encodeURIComponent(userKey)}`);
+    } catch (_) {}
     const readJson = (store, key) => {
       if (!store) return null;
       try { return JSON.parse(store.getItem(key)); } catch (_) { return null; }
     };
-    const localEdits =
+    const rawLocal =
       readJson(typeof localStorage !== "undefined" ? localStorage : null, "darshak.profile.details") ||
       readJson(typeof sessionStorage !== "undefined" ? sessionStorage : null, "darshak.profile.details");
-    const merged = localEdits ? { ...remote, ...localEdits } : remote;
+    const localMatchesUser = rawLocal && (!rawLocal.userKey || rawLocal.userKey === userKey);
+    const localEdits = localMatchesUser ? rawLocal : null;
+    let merged;
+    if (remote && Object.keys(remote).length) {
+      const remoteNewer = !localEdits || !localEdits.updatedAt || (remote.updatedAt && remote.updatedAt >= localEdits.updatedAt);
+      merged = remoteNewer ? { ...remote } : { ...remote, ...localEdits };
+      if (remoteNewer && typeof localStorage !== "undefined") {
+        try { localStorage.setItem("darshak.profile.details", JSON.stringify(merged)); } catch (_) {}
+      }
+    } else {
+      merged = localEdits ? { ...localEdits } : {};
+    }
     const session = getSession();
     if (session && session.mode === "google") {
-      merged.name = (localEdits && localEdits.name) || session.name || merged.name;
-      merged.email = (localEdits && localEdits.email) || session.email || merged.email;
+      merged.name = merged.name || session.name;
+      merged.email = merged.email || session.email;
       merged.picture = session.picture || merged.picture || "";
+    } else if (session && session.mode === "registered") {
+      merged.name = merged.name || session.name;
+      merged.phone = merged.phone || session.phone;
     }
     return merged;
   }
@@ -563,24 +651,34 @@ async function getProfile() {
 
 async function saveProfile(data) {
   if (!USE_MOCK) {
+    const userKey = getProfileUserKey();
+    const payload = { ...data, userKey, updatedAt: new Date().toISOString() };
+    let saved = payload;
+    try {
+      const remoteSaved = await requestApi(`/profile?userKey=${encodeURIComponent(userKey)}`, {
+        method: "PUT",
+        body: JSON.stringify(payload)
+      });
+      if (remoteSaved && typeof remoteSaved === "object") {
+        saved = remoteSaved;
+      }
+    } catch (_) {
+      saved = { ...payload, cloud_persisted: false };
+    }
     if (typeof localStorage !== "undefined") {
-      try { localStorage.setItem("darshak.profile.details", JSON.stringify(data)); } catch (_) {}
+      try { localStorage.setItem("darshak.profile.details", JSON.stringify(saved)); } catch (_) {}
     }
     if (typeof sessionStorage !== "undefined") {
-      try { sessionStorage.setItem("darshak.profile.details", JSON.stringify(data)); } catch (_) {}
+      try { sessionStorage.setItem("darshak.profile.details", JSON.stringify(saved)); } catch (_) {}
     }
-    if (typeof localStorage !== "undefined" && data.location && Number.isFinite(Number(data.lat)) && Number.isFinite(Number(data.lng))) {
+    if (typeof localStorage !== "undefined" && saved.location && Number.isFinite(Number(saved.lat)) && Number.isFinite(Number(saved.lng))) {
       localStorage.setItem("darshak.location", JSON.stringify({
-        name: data.location,
-        lat: data.lat,
-        lng: data.lng
+        name: saved.location,
+        lat: saved.lat,
+        lng: saved.lng
       }));
     }
-    try {
-      return await requestApi("/profile", { method: "PUT", body: JSON.stringify(data) });
-    } catch (_) {
-      return structuredClone(data);
-    }
+    return saved;
   }
   if (typeof sessionStorage !== "undefined") {
     sessionStorage.setItem("darshak.profile.details", JSON.stringify(data));
@@ -797,9 +895,9 @@ if (typeof module !== "undefined") {
   module.exports = {
     USE_MOCK,
     loginOrRegister, loginWithGoogle, continueAsGuest, getSession, clearSession,
-    getSavedLocation, getLocations, getIndiaBoundaries, getIndiaOutline, searchIndianLocation,
+    getSavedLocation, getLocations, getIndiaBoundaries, getIndiaOutline, searchIndianLocation, reverseGeocodeLocation,
     getActiveAlert, getSafetyScore, getWeather, getNews, getRiskZones,
-    getLiveData, getCycloneTrack, getProfile, saveProfile, sendSupportMessage,
+    getLiveData, getCycloneTrack, getProfile, getProfileUserKey, saveProfile, sendSupportMessage,
     getActiveSimulation, setActiveSimulation, clearActiveSimulation,
     getSimulationPresets, runDisasterSimulation,
     getGovtAlerts, getFloodAnalysis, getLandslideAnalysis, getEarthquakeAnalysis

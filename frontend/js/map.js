@@ -846,11 +846,16 @@
       const coordMatch = String(query || "").trim().match(/^([-+]?\d*\.?\d+)[,\s]+([-+]?\d*\.?\d+)$/);
       let location = null;
       if (coordMatch) {
-        location = {
-          name: `Coordinates (${parseFloat(coordMatch[1]).toFixed(2)}, ${parseFloat(coordMatch[2]).toFixed(2)})`,
-          lat: parseFloat(coordMatch[1]),
-          lng: parseFloat(coordMatch[2])
-        };
+        const cLat = parseFloat(coordMatch[1]);
+        const cLng = parseFloat(coordMatch[2]);
+        let revName = `Area (${cLat.toFixed(2)}, ${cLng.toFixed(2)})`;
+        if (typeof reverseGeocodeLocation === "function") {
+          try {
+            const rev = await reverseGeocodeLocation(cLat, cLng);
+            if (rev && rev.name) revName = rev.name;
+          } catch (_) {}
+        }
+        location = { name: revName, lat: cLat, lng: cLng };
       } else if (typeof searchIndianLocation === "function") {
         location = await searchIndianLocation(query);
       } else if (typeof findKnownPlace === "function") {
@@ -1044,18 +1049,25 @@
           if (s) scoreLine = `<br><span>Live SafetyScore: <b>${escapeLocalHtml(s.score)}/100</b> (${escapeLocalHtml(s.level)})</span>`;
         } catch (_) {}
 
+        let clickedPlace = `${cLat.toFixed(2)}°N, ${cLng.toFixed(2)}°E`;
+        if (typeof reverseGeocodeLocation === "function") {
+          try {
+            const rev = await reverseGeocodeLocation(cLat, cLng);
+            if (rev && rev.name) clickedPlace = rev.name;
+          } catch (_) {}
+        }
         if (TECTONIC_ALLOWED_LAYERS.has(currentLayer)) {
           setTectonicVisible(true);
           const bis = inferBisZoneClient(cLat, cLng);
           const nearFault = nearestTectonicFault(cLat, cLng);
           clickMarker.bindPopup(
-            `<div class="zone-popup"><strong>Seismic &amp; Tectonic Inspector (${cLat.toFixed(2)}°N, ${cLng.toFixed(2)}°E)</strong>` +
+            `<div class="zone-popup"><strong>${escapeLocalHtml(clickedPlace)} · Seismic &amp; Tectonic (${cLat.toFixed(2)}°N, ${cLng.toFixed(2)}°E)</strong>` +
             `<span>BIS Seismic: <b>${escapeLocalHtml(bis.label)}</b></span><br>` +
             `<span>Nearest Plate Fault: ${escapeLocalHtml(nearFault.name)} (~${nearFault.distKm} km)</span>${scoreLine}</div>`
           ).openPopup();
         } else {
           clickMarker.bindPopup(
-            `<div class="zone-popup"><strong>Selected Coordinates (${cLat.toFixed(2)}°N, ${cLng.toFixed(2)}°E)</strong>` +
+            `<div class="zone-popup"><strong>${escapeLocalHtml(clickedPlace)} (${cLat.toFixed(2)}°N, ${cLng.toFixed(2)}°E)</strong>` +
             `<span>Active Layer: ${escapeLocalHtml(currentLayer)}</span>${scoreLine}</div>`
           ).openPopup();
         }

@@ -2,6 +2,9 @@
 // Mirrors backend/app/main.py & realtime_data_service.py using live Open-Meteo,
 // Google News India RSS, GDACS Tropical Cyclone RSS, and Nominatim India Geocoding.
 
+let netlifyBlobs = null;
+try { netlifyBlobs = require("@netlify/blobs"); } catch (_) {}
+
 const WMO_WEATHER_CODES = {
   0: "Clear sky",
   1: "Mainly clear", 2: "Partly cloudy", 3: "Overcast",
@@ -121,12 +124,13 @@ const DEFAULT_PROFILE = {
   emergencyContact: "Emergency contact: +91 112",
   bloodGroup: "",
   otherInfo: "",
-  preferences: { smsAlerts: true, emailAlerts: true, appAlerts: true }
+  preferences: { appAlerts: true }
 };
 
 const CACHE_TTL_MS = 5 * 60 * 1000;
 const cache = {
   weather: new Map(),
+  reverse: new Map(),
   zones: { ts: 0, data: null },
   news: { ts: 0, data: null },
   cyclone: { ts: 0, data: null },
@@ -135,7 +139,64 @@ const cache = {
   landslide: { ts: 0, data: null },
   earthquake: { ts: 0, data: null }
 };
-let memoryProfile = { ...DEFAULT_PROFILE };
+const memoryProfiles = new Map();
+
+function resolveUserKey(qs, body) {
+  const raw = (qs && qs.userKey) || (body && (body.userKey || body.email || body.phone)) || "default";
+  return String(raw).trim().toLowerCase().replace(/[^a-z0-9._@-]+/g, "_") || "default";
+}
+
+function getCloudProfileStore(event) {
+  if (!netlifyBlobs) return null;
+  try {
+    if (typeof netlifyBlobs.connectLambda === "function" && event) {
+      netlifyBlobs.connectLambda(event);
+    }
+    if (typeof netlifyBlobs.getStore === "function") {
+      return netlifyBlobs.getStore({ name: "darshak-cloud-profiles" });
+    }
+  } catch (_) {}
+  return null;
+}
+
+async function readCloudProfile(event, userKey) {
+  const store = getCloudProfileStore(event);
+  if (store) {
+    try {
+      const saved = await store.get("profile_" + userKey, { type: "json" });
+      if (saved && typeof saved === "object") {
+        memoryProfiles.set(userKey, saved);
+        return { ...DEFAULT_PROFILE, ...saved, userKey, cloud_persisted: true, cloud_provider: "netlify-blobs" };
+      }
+    } catch (_) {}
+  }
+  const mem = memoryProfiles.get(userKey);
+  const provider = store ? "netlify-blobs" : "memory-fallback";
+  return mem
+    ? { ...DEFAULT_PROFILE, ...mem, userKey, cloud_persisted: true, cloud_provider: provider }
+    : { ...DEFAULT_PROFILE, userKey, cloud_persisted: true, cloud_provider: provider };
+}
+
+async function writeCloudProfile(event, userKey, updates) {
+  const existing = await readCloudProfile(event, userKey);
+  const nextProfile = {
+    ...existing,
+    ...updates,
+    userKey,
+    updatedAt: new Date().toISOString(),
+    cloud_persisted: true
+  };
+  memoryProfiles.set(userKey, nextProfile);
+  const store = getCloudProfileStore(event);
+  let provider = "memory-fallback";
+  if (store) {
+    try {
+      await store.setJSON("profile_" + userKey, nextProfile);
+      provider = "netlify-blobs";
+    } catch (_) {}
+  }
+  return { ...nextProfile, cloud_provider: provider };
+}
 
 function degToCompass(deg) {
   const dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
@@ -234,7 +295,7 @@ async function fetchLiveWeather(lat, lon) {
   }
 }
 
-function computeLiveRiskScore(lat, lon, w) {
+function computeLiveRiskScore(lat, lon, w, placeName) {
   const rain24h = Math.max(Number(w.daily_rain_mm || 0), Number(w.raw_rain_mm || 0));
   const windKmh = Number(w.raw_wind_kmh || 12);
   const pressureHpa = Number(w.raw_pressure_hpa || 1012);
@@ -256,7 +317,7 @@ function computeLiveRiskScore(lat, lon, w) {
   const level = combinedRisk >= 75 ? "Critical" : (combinedRisk >= 50 ? "High" : (combinedRisk >= 25 ? "Moderate" : "Low"));
 
   return {
-    name: `Area (${lat.toFixed(2)}, ${lon.toFixed(2)})`,
+    name: placeName || nearestKnownPlace(lat, lon),
     lat,
     lng: lon,
     score: Math.round(safetyScore),
@@ -450,9 +511,12 @@ async function fetchLiveCycloneStatus() {
 }
 
 async function fetchLiveLayerData(layer, lat, lon) {
-  const w = await fetchLiveWeather(lat, lon);
+  const [w, placeName] = await Promise.all([
+    fetchLiveWeather(lat, lon),
+    reverseGeocodeLocation(lat, lon)
+  ]);
   const nowStr = `Live (${w.timestamp || "Just now"})`;
-  const locStr = `${lat.toFixed(2)}°N, ${lon.toFixed(2)}°E`;
+  const locStr = placeName || `${lat.toFixed(2)}°N, ${lon.toFixed(2)}°E`;
   const dailyRain = Number(w.daily_rain_mm || 0);
   const pressureVal = Number(w.raw_pressure_hpa || 1012);
 
@@ -882,6 +946,55 @@ async function fetchEarthquakeAnalysis() {
   return out;
 }
 
+function nearestKnownPlace(lat, lng) {
+  let best = null;
+  let bestDist = Infinity;
+  for (const loc of KNOWN_INDIAN_LOCATIONS) {
+    const d = Math.hypot(lat - loc.lat, lng - loc.lng);
+    if (d < bestDist) {
+      bestDist = d;
+      best = loc;
+    }
+  }
+  if (best && bestDist <= 0.35) return best.name;
+  if (best && bestDist <= 4.0) return `Near ${best.name}`;
+  return `India (${Number(lat).toFixed(2)}°N, ${Number(lng).toFixed(2)}°E)`;
+}
+
+async function reverseGeocodeLocation(lat, lng) {
+  const nLat = Number(lat);
+  const nLng = Number(lng);
+  const key = `${nLat.toFixed(2)}_${nLng.toFixed(2)}`;
+  const hit = cache.reverse.get(key);
+  if (hit) return hit;
+  try {
+    const params = new URLSearchParams({
+      format: "jsonv2",
+      lat: String(nLat),
+      lon: String(nLng),
+      addressdetails: "1"
+    });
+    const resp = await fetch(`https://nominatim.openstreetmap.org/reverse?${params}`, {
+      headers: { "User-Agent": "PDEWS-DARSHak/1.0" },
+      signal: AbortSignal.timeout(3500)
+    });
+    if (resp.ok) {
+      const data = await resp.json();
+      const addr = data.address || {};
+      const place = addr.city || addr.town || addr.village || addr.suburb || addr.municipality || addr.county || addr.state_district;
+      const state = addr.state || addr.state_district;
+      const label = (place && state && place !== state) ? `${place}, ${state}` : (place || state);
+      if (label) {
+        cache.reverse.set(key, label);
+        return label;
+      }
+    }
+  } catch (_) {}
+  const fallback = nearestKnownPlace(nLat, nLng);
+  cache.reverse.set(key, fallback);
+  return fallback;
+}
+
 async function searchIndianLocation(q) {
   const query = String(q || "").trim().toLowerCase();
   if (!query) return null;
@@ -1017,8 +1130,8 @@ exports.handler = async (event) => {
     return jsonResponse(200, await fetchLiveWeather(lat, lng));
   }
   if (pathname === "/risk/score") {
-    const w = await fetchLiveWeather(lat, lng);
-    return jsonResponse(200, computeLiveRiskScore(lat, lng, w));
+    const [w, placeName] = await Promise.all([fetchLiveWeather(lat, lng), reverseGeocodeLocation(lat, lng)]);
+    return jsonResponse(200, computeLiveRiskScore(lat, lng, w, placeName));
   }
   if (pathname === "/risk/zones") {
     return jsonResponse(200, { zones: await fetchLiveRiskZones(), type: qs.type || "Risk Zones" });
@@ -1034,6 +1147,10 @@ exports.handler = async (event) => {
   }
   if (pathname === "/map/live-data") {
     return jsonResponse(200, await fetchLiveLayerData(qs.layer || "Risk Zones", lat, lng));
+  }
+  if (pathname === "/locations/reverse") {
+    const name = await reverseGeocodeLocation(lat, lng);
+    return jsonResponse(200, { name, lat, lng });
   }
   if (pathname === "/locations/search") {
     return jsonResponse(200, await searchIndianLocation(qs.q || ""));
@@ -1051,11 +1168,12 @@ exports.handler = async (event) => {
     return jsonResponse(200, await fetchEarthquakeAnalysis());
   }
   if (pathname === "/profile" && event.httpMethod === "GET") {
-    return jsonResponse(200, memoryProfile);
+    const userKey = resolveUserKey(qs, body);
+    return jsonResponse(200, await readCloudProfile(event, userKey));
   }
   if (pathname === "/profile" && event.httpMethod === "PUT") {
-    memoryProfile = { ...memoryProfile, ...body };
-    return jsonResponse(200, memoryProfile);
+    const userKey = resolveUserKey(qs, body);
+    return jsonResponse(200, await writeCloudProfile(event, userKey, body));
   }
   if (pathname === "/profile/message" && event.httpMethod === "POST") {
     if (!String(body.message || "").trim()) return jsonResponse(400, { detail: "Message cannot be empty." });
@@ -1065,14 +1183,16 @@ exports.handler = async (event) => {
     const name = String(body.name || "").trim();
     const phone = String(body.phone || "").trim();
     if (!name || !phone) return jsonResponse(400, { detail: "Name and phone are required." });
-    memoryProfile = { ...memoryProfile, name, phone };
+    const userKey = resolveUserKey(qs, { phone });
+    await writeCloudProfile(event, userKey, { name, phone });
     return jsonResponse(200, { name, phone, mode: "registered" });
   }
   if (pathname === "/auth/google" && event.httpMethod === "POST") {
     const name = String(body.name || "Google User").trim();
     const email = String(body.email || "").trim();
     const picture = String(body.picture || "").trim();
-    memoryProfile = { ...memoryProfile, name, email, picture };
+    const userKey = resolveUserKey(qs, { email });
+    await writeCloudProfile(event, userKey, { name, email, picture });
     return jsonResponse(200, { name, email, picture, sub: body.sub || "", mode: "google", createdAt: body.createdAt || "" });
   }
   if (pathname === "/auth/guest" && event.httpMethod === "POST") {
