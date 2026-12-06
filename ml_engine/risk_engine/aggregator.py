@@ -6,6 +6,8 @@ from typing import Any, Dict, Optional
 
 from hazard_cyclone import assess_risk as assess_cyclone_risk
 from hazard_flood import assess_risk as assess_flood_risk
+from hazard_heatwave import assess_risk as assess_heatwave_risk
+from hazard_landslide import assess_risk as assess_landslide_risk
 
 
 def _map_combined_risk_to_level(risk_score: float) -> str:
@@ -26,73 +28,98 @@ def assess_location_risk(
     *,
     active_storms_source: Optional[Dict[str, Any] | Path | str] = None,
     active_gauges_source: Optional[Dict[str, Any] | Path | str] = None,
+    weather_obs: Optional[Dict[str, Any]] = None,
     cyclone_model_path: Optional[Path | str] = None,
     flood_model_path: Optional[Path | str] = None,
+    heatwave_model_path: Optional[Path | str] = None,
+    landslide_model_path: Optional[Path | str] = None,
 ) -> dict:
     """
-    Assess multi-hazard risk for a geographic location by combining Cyclone and Flood pipelines.
+    Assess multi-hazard risk for a geographic location by combining Cyclone, Flood,
+    Heatwave, and Landslide ML pipelines.
     Computes SafetyScore = 100 - combined_risk, and triggers automated alerts if risk >= 50 (High/Critical).
     Zero Disaster Management Authority approval or human intervention is involved.
     """
-    # Normalize coordinate keys if needed
     loc = dict(location)
     if "latitude" in loc and "lat" not in loc:
         loc["lat"] = loc["latitude"]
     if "longitude" in loc and "lon" not in loc:
         loc["lon"] = loc["longitude"]
 
-    # 1. Run individual hazard assessments
+    # 1. Cyclone assessment
     cyclone_kwargs = {"active_storms_source": active_storms_source}
     if cyclone_model_path:
         cyclone_kwargs["model_artifact_path"] = cyclone_model_path
-
-    flood_kwargs = {"active_gauges_source": active_gauges_source}
-    if flood_model_path:
-        flood_kwargs["model_artifact_path"] = flood_model_path
-
     try:
         cyclone_res = assess_cyclone_risk(loc, observation_time, **cyclone_kwargs)
     except Exception as e:
         cyclone_res = {
-            "risk_score": 0.0,
-            "risk_level": "Low",
-            "confidence": 0.5,
-            "key_indicators": {},
-            "data_source": "unavailable",
+            "risk_score": 0.0, "risk_level": "Low", "confidence": 0.5,
+            "key_indicators": {}, "data_source": "unavailable",
             "limitations": [f"Cyclone model assessment failed or unavailable: {e}"],
         }
 
+    # 2. Flood assessment
+    flood_kwargs = {"active_gauges_source": active_gauges_source}
+    if flood_model_path:
+        flood_kwargs["model_artifact_path"] = flood_model_path
     try:
         flood_res = assess_flood_risk(loc, observation_time, **flood_kwargs)
     except Exception:
         flood_res = {
-            "risk_score": 0.0,
-            "risk_level": "Low",
-            "confidence": 0.5,
-            "key_indicators": {},
-            "data_source": "unavailable",
+            "risk_score": 0.0, "risk_level": "Low", "confidence": 0.5,
+            "key_indicators": {}, "data_source": "unavailable",
             "limitations": ["Flood model assessment failed or unavailable."],
         }
 
-    c_score = float(cyclone_res.get("risk_score", 0.0))
-    f_score = float(flood_res.get("risk_score", 0.0))
+    # 3. Heatwave assessment
+    heat_kwargs = {"weather_obs": weather_obs}
+    if heatwave_model_path:
+        heat_kwargs["model_artifact_path"] = heatwave_model_path
+    try:
+        heatwave_res = assess_heatwave_risk(loc, observation_time, **heat_kwargs)
+    except Exception as e:
+        heatwave_res = {
+            "risk_score": 0.0, "risk_level": "Low", "confidence": 0.5,
+            "key_indicators": {}, "data_source": "unavailable",
+            "limitations": [f"Heatwave model unavailable: {e}"],
+        }
 
-    # 2. Combined risk strategy: Dominant hazard weight + secondary boost (worst-case oriented)
-    dominant_score = max(c_score, f_score)
-    secondary_score = min(c_score, f_score)
+    # 4. Landslide assessment
+    slide_kwargs = {"weather_obs": weather_obs}
+    if landslide_model_path:
+        slide_kwargs["model_artifact_path"] = landslide_model_path
+    try:
+        landslide_res = assess_landslide_risk(loc, observation_time, **slide_kwargs)
+    except Exception as e:
+        landslide_res = {
+            "risk_score": 0.0, "risk_level": "Low", "confidence": 0.5,
+            "key_indicators": {}, "data_source": "unavailable",
+            "limitations": [f"Landslide model unavailable: {e}"],
+        }
+
+    scores = {
+        "cyclone": float(cyclone_res.get("risk_score", 0.0)),
+        "flood": float(flood_res.get("risk_score", 0.0)),
+        "heatwave": float(heatwave_res.get("risk_score", 0.0)),
+        "landslide": float(landslide_res.get("risk_score", 0.0)),
+    }
+
+    # Combined risk strategy: Dominant hazard weight + strongest secondary boost
+    ranked_vals = sorted(scores.values(), reverse=True)
+    dominant_score = ranked_vals[0]
+    secondary_score = ranked_vals[1]
     combined_risk = min(100.0, dominant_score * 0.75 + secondary_score * 0.25)
 
-    # 3. Compute SafetyScore (Project invariant: SafetyScore = 100 - combined_risk)
+    # Project invariant: SafetyScore = 100 - combined_risk
     safety_score = max(0.0, min(100.0, 100.0 - combined_risk))
     risk_level = _map_combined_risk_to_level(combined_risk)
 
-    # 4. Automated alert rule: Triggered when risk >= 50 (High or Critical) with NO authority approval
+    # Automated alert rule: Triggered when risk >= 50 (High or Critical) with NO authority approval
     trigger_automated_alert = combined_risk >= 50.0
     alert_severity = risk_level if trigger_automated_alert else "None"
 
-    # Determine dominant hazard type
-    dominant_hazard = "cyclone" if c_score >= f_score else "flood"
-
+    dominant_hazard = max(scores, key=lambda k: scores[k])
     assessed_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     return {
@@ -108,6 +135,8 @@ def assess_location_risk(
         "hazard_assessments": {
             "cyclone": cyclone_res,
             "flood": flood_res,
+            "heatwave": heatwave_res,
+            "landslide": landslide_res,
         },
         "system_governance": {
             "authority_approval_required": False,
@@ -119,6 +148,11 @@ def assess_location_risk(
 def get_system_status() -> dict:
     return {
         "status": "operational",
-        "active_pipelines": ["hazard_cyclone", "hazard_flood"],
+        "active_pipelines": [
+            "hazard_cyclone",
+            "hazard_flood",
+            "hazard_heatwave",
+            "hazard_landslide",
+        ],
         "governance": "Fully automated warning generation (No authority intervention required)",
     }

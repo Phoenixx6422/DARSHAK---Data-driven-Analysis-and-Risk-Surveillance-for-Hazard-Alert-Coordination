@@ -4,6 +4,12 @@
   const count = document.getElementById("news-count");
   let newsItems = [];
 
+  function escapeHtml(value) {
+    return String(value == null ? "" : value).replace(/[&<>"']/g, character => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[character]));
+  }
+
   function render() {
     const selected = filter.value;
     const visible = selected === "all" ? newsItems : newsItems.filter(item => item.type === selected);
@@ -12,8 +18,8 @@
       list.innerHTML = '<div class="empty-state">No updates match this filter.</div>';
       return;
     }
-    list.innerHTML = visible.map(item => `<article class="news-item">
-      <img class="news-thumb" src="${escapeHtml(item.image)}" alt="" loading="lazy">
+    list.innerHTML = visible.map((item, idx) => `<article class="news-item animate-in" style="--stagger:${idx}">
+      <div class="news-thumb-wrap"><img class="news-thumb" src="${escapeHtml(item.image)}" alt="" loading="lazy"></div>
       <div class="news-item-content"><h3>${escapeHtml(item.headline)}</h3>
         <p class="news-summary">${escapeHtml(item.summary || "")}</p>
         <div class="news-meta"><span class="news-type">${escapeHtml(item.type)}</span><span class="meta-dot"></span><span class="news-source">${escapeHtml(item.source)}</span><span class="meta-dot"></span><span>${escapeHtml(item.time)}</span></div>

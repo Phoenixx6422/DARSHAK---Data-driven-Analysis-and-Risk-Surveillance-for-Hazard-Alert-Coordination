@@ -48,13 +48,14 @@ function loadApi(fetchImpl) {
 
 beforeEach(() => {
   localStorage.clear();
+  sessionStorage.clear();
 });
 
 describe("getActiveAlert (branch: active vs inactive)", () => {
   test("returns the alert when active is true", async () => {
     const api = loadApi(diskFetch());
     const alert = await api.getActiveAlert();
-    expect(alert).toMatchObject({ title: "Cyclone Alert", level: "High" });
+    expect(alert).toMatchObject({ title: "Cyclone Akvan heads for the Andhra Pradesh coast", level: "Critical" });
   });
 
   test("returns null when no alert is active", async () => {
@@ -86,8 +87,8 @@ describe("getWeather, getNews, getRiskZones (data shape)", () => {
   test("getWeather returns the weather fields used by the home page", async () => {
     const api = loadApi(diskFetch());
     const weather = await api.getWeather(26.8, 80.9);
-    expect(weather.temperature).toBe(26);
-    expect(weather.windSpeed).toBe("120 km/h");
+    expect(weather.label).toBe("Cyclone");
+    expect(weather.windSpeed).toBe("120–130 km/h");
   });
 
   test("getNews returns the list of news items", async () => {
@@ -110,7 +111,7 @@ describe("getLiveData (branch: known layer vs unknown layer)", () => {
   test("a known layer returns its live metrics", async () => {
     const api = loadApi(diskFetch());
     const data = await api.getLiveData("Cyclone");
-    expect(data.windSpeed).toBe("120 km/h");
+    expect(data.windSpeed).toBe("120–130 km/h at landfall");
   });
 
   test("an unknown layer returns null so the page shows 'No data available'", async () => {
@@ -125,7 +126,7 @@ describe("getProfile and saveProfile (demo storage rules)", () => {
     const first = await api.getProfile();
     first.name = "Changed locally";
     const second = await api.getProfile();
-    expect(second.name).toBe("User Name");
+    expect(second.name).toBe("");
   });
 
   test("a saved profile is returned by the next getProfile call", async () => {
@@ -151,5 +152,112 @@ describe("error handling when data cannot be loaded (branch: fetch failed / HTTP
   test("an HTTP error response gives the same friendly message", async () => {
     const api = loadApi(async () => fakeResponse({}, false, 404));
     await expect(api.getNews()).rejects.toThrow("We couldn't load the demo data");
+  });
+});
+
+describe("getCycloneTrack (hardcoded Cyclone Akvan track)", () => {
+  test("returns the observed track, the expected path and the landfall window", async () => {
+    const api = loadApi(diskFetch());
+    const track = await api.getCycloneTrack();
+    expect(track.name).toBe("Akvan");
+    expect(track.observed).toHaveLength(2);
+    expect(track.path.length).toBeGreaterThan(0);
+    expect(track.landfall.coastline.length).toBeGreaterThanOrEqual(2);
+  });
+
+  test("the current position is the latest observed point", async () => {
+    const api = loadApi(diskFetch());
+    const track = await api.getCycloneTrack();
+    const latest = track.observed[track.observed.length - 1];
+    expect(track.current).toMatchObject({ lat: latest.lat, lng: latest.lng });
+  });
+
+  test("every coordinate is a valid latitude and longitude", async () => {
+    const api = loadApi(diskFetch());
+    const track = await api.getCycloneTrack();
+    const points = [track.current, track.landfall.point, ...track.observed, ...track.path];
+    points.forEach(({ lat, lng }) => {
+      expect(lat).toBeGreaterThanOrEqual(-90);
+      expect(lat).toBeLessThanOrEqual(90);
+      expect(lng).toBeGreaterThanOrEqual(-180);
+      expect(lng).toBeLessThanOrEqual(180);
+    });
+  });
+});
+
+describe("Interactive Disaster Simulation API", () => {
+  test("getSimulationPresets returns preconfigured realistic disaster scenarios", async () => {
+    const api = loadApi(diskFetch());
+    const result = await api.getSimulationPresets();
+    expect(result).toHaveProperty("presets");
+    expect(result.presets.length).toBeGreaterThanOrEqual(4);
+    const names = result.presets.map(p => p.id);
+    expect(names).toContain("cyclone_akvan");
+    expect(names).toContain("krishna_flood");
+  });
+
+  test("runDisasterSimulation calculates SafetyScore and risk classification for extreme rainfall", async () => {
+    const api = loadApi(diskFetch());
+    const sim = await api.runDisasterSimulation({
+      scenario_name: "Deluge Test",
+      location_name: "Raichur Basin",
+      latitude: 16.216,
+      longitude: 77.356,
+      rainfall_24h_mm: 250,
+      wind_speed_kmh: 80,
+      river_gauge_above_danger_m: 2.0
+    });
+    expect(sim.safety_score).toBeLessThan(50);
+    expect(["High", "Critical"]).toContain(sim.risk_level);
+    expect(sim.hazard_scores).toHaveProperty("heatwave_risk");
+    expect(sim.hazard_scores).toHaveProperty("landslide_risk");
+    expect(sim.automated_notification_triggered).toBe(true);
+    expect(sim.authority_approval_required).toBe(false);
+
+    api.setActiveSimulation(sim);
+    expect(api.getActiveSimulation()).toMatchObject({ risk_level: sim.risk_level });
+    api.clearActiveSimulation();
+    expect(api.getActiveSimulation()).toBeNull();
+  });
+});
+
+describe("DARSHak Login, Session & India Location Search", () => {
+  test("loginOrRegister and continueAsGuest store temporary session in sessionStorage only", async () => {
+    const api = loadApi(diskFetch());
+    expect(api.getSession()).toBeNull();
+    const reg = await api.loginOrRegister({ name: "Himanshu Shukla", phone: "9876543210" });
+    expect(reg).toMatchObject({ name: "Himanshu Shukla", phone: "9876543210", mode: "registered" });
+    expect(api.getSession().mode).toBe("registered");
+    expect(localStorage.length).toBe(0);
+
+    api.clearSession();
+    expect(api.getSession()).toBeNull();
+
+    const guest = await api.continueAsGuest();
+    expect(guest).toMatchObject({ name: "Guest", phone: null, mode: "guest" });
+    expect(api.getSession().mode).toBe("guest");
+
+    api.clearSession();
+    const googleSession = await api.loginWithGoogle({
+      name: "Himanshu Google",
+      email: "himanshu@example.com",
+      picture: "https://example.com/photo.jpg",
+      sub: "12345"
+    });
+    expect(googleSession).toMatchObject({
+      name: "Himanshu Google",
+      email: "himanshu@example.com",
+      picture: "https://example.com/photo.jpg",
+      mode: "google"
+    });
+    expect((await api.getProfile()).picture).toBe("https://example.com/photo.jpg");
+  });
+
+  test("searchIndianLocation resolves built-in Indian cities locally", async () => {
+    const api = loadApi(diskFetch());
+    const loc = await api.searchIndianLocation("Lucknow");
+    expect(loc).toMatchObject({ name: "Lucknow, Uttar Pradesh", lat: 26.8467, lng: 80.9462 });
+    const raichur = await api.searchIndianLocation("Raichur");
+    expect(raichur).toMatchObject({ name: "Raichur, Karnataka", lat: 16.216, lng: 77.3566 });
   });
 });

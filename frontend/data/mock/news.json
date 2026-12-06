@@ -3,47 +3,47 @@
     {
       "id": 1,
       "type": "Cyclone",
-      "headline": "Cyclone alert issued for the Eastern Coast",
-      "source": "Regional Weather Desk",
-      "time": "2 hours ago",
+      "headline": "IMD: Cyclone Akvan to reach the Andhra coast on 20 November",
+      "source": "India Meteorological Department",
+      "time": "17 Nov, 02:30 IST",
       "image": "https://images.unsplash.com/photo-1527482797697-8795b05a13fe?auto=format&fit=crop&w=360&q=80",
-      "summary": "Strong winds and heavy rain are possible along coastal districts over the next 48 hours."
+      "summary": "The storm stalled over the central Bay of Bengal overnight. It is expected to become a very severe cyclonic storm before landfall between Nellore and Tuni."
     },
     {
       "id": 2,
-      "type": "Rainfall",
-      "headline": "Heavy rainfall in Assam, rivers above danger level",
-      "source": "Weather Monitor",
-      "time": "5 hours ago",
-      "image": "https://images.unsplash.com/photo-1519692933481-e162a57d6721?auto=format&fit=crop&w=360&q=80",
-      "summary": "Residents near river banks are advised to monitor local updates and avoid flooded roads."
+      "type": "Cyclone",
+      "headline": "Odisha deploys 74 rescue teams and begins early evacuations",
+      "source": "Business Standard (PTI)",
+      "time": "17 Nov, 10:05 IST",
+      "image": "https://images.unsplash.com/photo-1527482797697-8795b05a13fe?auto=format&fit=crop&w=360&q=80",
+      "summary": "Collectors in several southern districts have been told to move people out of landslide-prone areas and open relief centres."
     },
     {
       "id": 3,
-      "type": "Landslide",
-      "headline": "Landslide risk increased in Uttarakhand",
-      "source": "Regional Weather Desk",
-      "time": "1 day ago",
-      "image": "https://images.unsplash.com/photo-1511497584788-876760111969?auto=format&fit=crop&w=360&q=80",
-      "summary": "Recent rainfall has increased the possibility of slope instability in vulnerable areas."
+      "type": "Rainfall",
+      "headline": "Extremely heavy rain possible on the north Andhra coast",
+      "source": "India Meteorological Department",
+      "time": "17 Nov, 02:30 IST",
+      "image": "https://images.unsplash.com/photo-1519692933481-e162a57d6721?auto=format&fit=crop&w=360&q=80",
+      "summary": "Isolated falls of 21 cm or more are forecast on 19 and 20 November, with heavy rain across coastal Andhra Pradesh and Odisha."
     },
     {
       "id": 4,
       "type": "Flood",
-      "headline": "Flood watch continues for low-lying delta districts",
-      "source": "Community Resilience Bulletin",
-      "time": "1 day ago",
+      "headline": "Storm surge of 1–1.5 m expected at landfall in six Andhra districts",
+      "source": "India Meteorological Department",
+      "time": "16 Nov, 16:00 IST",
       "image": "https://images.unsplash.com/photo-1547683905-f686c993aae5?auto=format&fit=crop&w=360&q=80",
-      "summary": "Keep emergency supplies accessible and follow instructions from local officials."
+      "summary": "Low-lying areas of Prakasam, Bapatla, Krishna, West Godavari, Konaseema and Kakinada could flood, most of all in Bapatla, Krishna and West Godavari."
     },
     {
       "id": 5,
-      "type": "Rainfall",
-      "headline": "Monsoon showers expected across central India",
-      "source": "Weather Monitor",
-      "time": "2 days ago",
-      "image": "https://images.unsplash.com/photo-1433863448220-78aaa064ff47?auto=format&fit=crop&w=360&q=80",
-      "summary": "Scattered showers are forecast, with locally heavy rain possible in some districts."
+      "type": "Cyclone",
+      "headline": "Trawlers recalled and fishing halted at Visakhapatnam",
+      "source": "Business Standard (citing The Hindu)",
+      "time": "17 Nov, 10:05 IST",
+      "image": "https://images.unsplash.com/photo-1527482797697-8795b05a13fe?auto=format&fit=crop&w=360&q=80",
+      "summary": "Fisheries officials and the Coast Guard have asked boats to return, and marine work at the fishing harbour is on hold."
     }
   ]
 }

@@ -4,8 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f8fc">
-  <title>Risk Map · DARSHAK Early Warning</title>
+  <title>Risk Map · DARSHak</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://unpkg.com" crossorigin>
+  <link rel="preconnect" href="https://server.arcgisonline.com" crossorigin>
+  <link rel="dns-prefetch" href="https://www.geoboundaries.org">
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="css/styles.css">
@@ -15,6 +19,8 @@
   <script defer src="js/utils.js"></script>
   <script defer src="js/api.js"></script>
   <script defer src="js/layout.js"></script>
+  <script defer src="js/cyclone.js"></script>
+  <script defer src="js/cyclone-layer.js"></script>
   <script defer src="js/map.js"></script>
 </head>
 <body data-page="map">
@@ -25,7 +31,14 @@
       <div class="map-toolbar">
         <div class="map-title"><p class="eyebrow">LIVE REGIONAL VIEW</p><h1>Risk Map</h1></div>
         <div class="map-toolbar-actions">
-          <span class="simulated-badge"><span></span> Simulated data</span>
+          <form id="map-eval-form" style="display: flex; align-items: center; gap: 6px;">
+            <input type="text" id="map-eval-input" placeholder="Coordinates or City (e.g. 16.2, 77.3)" style="padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.85rem; width: 210px;">
+            <button type="submit" class="button button-white" style="padding: 6px 12px; font-size: 0.85rem;"><i data-lucide="crosshair"></i> Pin</button>
+          </form>
+          <button type="button" id="map-reset-realtime-btn" class="button" style="display: none; padding: 6px 12px; background: #059669; color: #fff; border: none; border-radius: 8px; font-size: 0.82rem; font-weight: 600; cursor: pointer; align-items: center; gap: 5px;">
+            <i data-lucide="rotate-ccw"></i> Go Back to Real-Time Data
+          </button>
+          <span class="simulated-badge"><span></span> Live API Data</span>
           <div class="layers-menu-wrap">
             <button id="layers-toggle" class="button button-white"><i data-lucide="layers-2"></i> Layers <i data-lucide="chevron-down"></i></button>
             <div id="layers-menu" class="layers-menu" hidden></div>
@@ -33,7 +46,7 @@
         </div>
       </div>
       <div class="map-canvas-wrap">
-        <div id="risk-map" class="risk-map" aria-label="Interactive risk map of South Asia"></div>
+        <div id="risk-map" class="risk-map" aria-label="Interactive India-focused demo risk map"></div>
         <div class="map-legend floating-legend" aria-label="Risk level legend">
           <span><i class="legend-dot low"></i>Low</span><span><i class="legend-dot moderate"></i>Moderate</span><span><i class="legend-dot high"></i>High</span><span><i class="legend-dot critical"></i>Critical</span>
         </div>
@@ -45,6 +58,7 @@
           <span class="updated-pill"><i data-lucide="clock-3"></i> Updated <span id="live-updated">3 hours ago</span></span>
         </div>
         <div id="live-data-content" class="live-data-grid"></div>
+        <div id="live-extra" class="live-extra"></div>
         <p class="disclaimer"><i data-lucide="info"></i> Risk estimates are model-based and uncertain; follow official guidance.</p>
       </section>
       <p id="map-error" class="inline-error" hidden></p>

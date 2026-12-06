@@ -1,6 +1,3 @@
--- Seed Data for Local Development & Testing
--- Team integration seed for Raichur & Krishna River Basin
-
 INSERT INTO disaster_alerts (disaster_type, severity, location, latitude, longitude, description, is_active)
 VALUES
 ('Cyclone', 'Critical', 'Coastal Raichur Sector 4', 16.216000, 77.356600, 'High-velocity cyclonic winds exceeding 110 km/h detected. Immediate evacuation recommended.', TRUE),

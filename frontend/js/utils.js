@@ -49,7 +49,10 @@ function validateProfile(data) {
 const KNOWN_PLACES = {
   india: [22.5, 79], delhi: [28.6, 77.2], mumbai: [19.1, 72.9], kolkata: [22.6, 88.4],
   lucknow: [26.8, 80.9], chennai: [13.1, 80.3], bangladesh: [23.7, 90.4],
-  nepal: [28.4, 84.1], pakistan: [30.4, 69.3], "sri lanka": [7.9, 80.7]
+  nepal: [28.4, 84.1], pakistan: [30.4, 69.3], "sri lanka": [7.9, 80.7],
+  raichur: [16.216, 77.356], hyderabad: [17.385, 78.486], bangalore: [12.971, 77.594],
+  bengaluru: [12.971, 77.594], visakhapatnam: [17.686, 83.218], vizag: [17.686, 83.218],
+  bhubaneswar: [20.296, 85.824], nellore: [14.442, 79.986], kakinada: [16.989, 82.247]
 };
 
 /** Returns [lat, lng] for the first known place name found in the query, or null. */

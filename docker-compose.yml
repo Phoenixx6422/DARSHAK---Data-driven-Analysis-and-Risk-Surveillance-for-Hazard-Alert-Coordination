@@ -17,7 +17,9 @@ services:
       - pdews_net
 
   backend:
-    build: ./backend
+    build:
+      context: .
+      dockerfile: Dockerfile
     container_name: pdews_backend
     environment:
       DATABASE_URL: postgresql://pdews_admin:securepassword123@db:5432/pdews_db
@@ -30,7 +32,9 @@ services:
       - pdews_net
 
   health_api:
-    build: ./backend
+    build:
+      context: .
+      dockerfile: Dockerfile
     container_name: pdews_health_api
     ports:
       - "8001:8000"

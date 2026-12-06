@@ -1,8 +1,8 @@
 {
-  "temperature": 26,
-  "condition": "Heavy Rain",
-  "horizon": "Next 24h",
-  "rainfall": "84 mm",
-  "windSpeed": "120 km/h",
-  "pressure": "980 hPa"
+  "label": "Cyclone",
+  "condition": "Very severe cyclonic storm",
+  "horizon": "Landfall, 20 Nov",
+  "rainfall": "≥210 mm (isolated)",
+  "windSpeed": "120–130 km/h",
+  "pressure": "1002 hPa (16 Nov)"
 }
