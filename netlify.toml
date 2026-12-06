@@ -1,5 +1,78 @@
 [build]
   publish = "frontend"
+  functions = "netlify/functions"
 
 [build.environment]
   NODE_VERSION = "20"
+
+[[redirects]]
+  from = "/health"
+  to = "/.netlify/functions/live-api"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/alerts/*"
+  to = "/.netlify/functions/live-api"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/risk/*"
+  to = "/.netlify/functions/live-api"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/weather"
+  to = "/.netlify/functions/live-api"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/news"
+  to = "/.netlify/functions/live-api"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/map/*"
+  to = "/.netlify/functions/live-api"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/cyclone/*"
+  to = "/.netlify/functions/live-api"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/locations/*"
+  to = "/.netlify/functions/live-api"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/profile"
+  to = "/.netlify/functions/live-api"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/profile/*"
+  to = "/.netlify/functions/live-api"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/auth/*"
+  to = "/.netlify/functions/live-api"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/v1/*"
+  to = "/.netlify/functions/live-api"
+  status = 200
+  force = true

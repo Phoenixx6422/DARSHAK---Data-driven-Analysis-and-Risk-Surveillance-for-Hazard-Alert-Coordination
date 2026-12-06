@@ -12,6 +12,7 @@ const USE_MOCK = (function () {
   if (typeof window !== "undefined" && (window.DARSHAK_API_BASE_URL || window.AEGIS_API_BASE_URL)) return false;
   if (typeof window !== "undefined" && window.location.protocol === "file:") return true;
   if (typeof window !== "undefined" && window.location.pathname.startsWith("/ui")) return false;
+  if (typeof window !== "undefined" && window.location.hostname && window.location.hostname !== "localhost" && window.location.hostname !== "127.0.0.1") return false;
   return true;
 })();
 
@@ -515,7 +516,21 @@ async function getCycloneTrack() {
 }
 
 async function getProfile() {
-  if (!USE_MOCK) return requestApi("/profile");
+  if (!USE_MOCK) {
+    const remote = await requestApi("/profile");
+    let localEdits = null;
+    if (typeof sessionStorage !== "undefined") {
+      try { localEdits = JSON.parse(sessionStorage.getItem("darshak.profile.details")); } catch (_) {}
+    }
+    const merged = localEdits ? { ...remote, ...localEdits } : remote;
+    const session = getSession();
+    if (session && session.mode === "google") {
+      merged.name = session.name || merged.name;
+      merged.email = session.email || merged.email;
+      merged.picture = session.picture || merged.picture || "";
+    }
+    return merged;
+  }
   const session = getSession();
   if (profileDraft) return structuredClone(profileDraft);
   let savedLocation = getSavedLocation();
@@ -543,7 +558,19 @@ async function getProfile() {
 }
 
 async function saveProfile(data) {
-  if (!USE_MOCK) return requestApi("/profile", { method: "PUT", body: JSON.stringify(data) });
+  if (!USE_MOCK) {
+    if (typeof sessionStorage !== "undefined") {
+      sessionStorage.setItem("darshak.profile.details", JSON.stringify(data));
+    }
+    if (typeof localStorage !== "undefined" && data.location && Number.isFinite(Number(data.lat)) && Number.isFinite(Number(data.lng))) {
+      localStorage.setItem("darshak.location", JSON.stringify({
+        name: data.location,
+        lat: data.lat,
+        lng: data.lng
+      }));
+    }
+    return requestApi("/profile", { method: "PUT", body: JSON.stringify(data) });
+  }
   if (typeof sessionStorage !== "undefined") {
     sessionStorage.setItem("darshak.profile.details", JSON.stringify(data));
   }
