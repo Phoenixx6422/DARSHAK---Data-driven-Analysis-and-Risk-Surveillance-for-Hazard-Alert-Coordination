@@ -16,6 +16,13 @@
   window.darshakRefreshIcons = refreshIcons;
 
   const isLiveBackend = typeof USE_MOCK !== "undefined" && !USE_MOCK;
+  let initialTheme = "light";
+  try {
+    if (typeof localStorage !== "undefined" && localStorage.getItem("darshak.theme") === "dark") {
+      initialTheme = "dark";
+    }
+  } catch (_) {}
+  document.documentElement.dataset.theme = initialTheme;
   const session = typeof getSession === "function" ? getSession() : null;
   const avatarHtml = session && session.picture
     ? `<img src="${String(session.picture).replace(/"/g, "&quot;")}" alt="${String(session.name || "Profile").replace(/"/g, "&quot;")}" referrerpolicy="no-referrer" onerror="this.remove()">`
@@ -45,6 +52,7 @@
       </div>
       <div class="topbar-actions">
         <span class="live-status-pill ${isLiveBackend ? "is-live" : ""}"><span></span>${isLiveBackend ? "Live API" : "Demo"}</span>
+        <button id="theme-toggle-btn" class="icon-button theme-toggle-btn" type="button" aria-label="Toggle dark mode" aria-pressed="${initialTheme === "dark"}" title="Toggle dark / light mode"><i data-lucide="${initialTheme === "dark" ? "sun" : "moon"}"></i></button>
         <button id="notification-button" class="icon-button notification-button" aria-label="Notifications" aria-expanded="false"><i data-lucide="bell"></i><span class="notification-dot"></span></button>
         <a class="topbar-avatar" href="profile.html" aria-label="View profile">${avatarHtml}</a>
       </div>
@@ -105,6 +113,21 @@
   }
 
   const menuButton = document.getElementById("mobile-menu-button");
+  const themeBtn = document.getElementById("theme-toggle-btn");
+  if (themeBtn) {
+    themeBtn.addEventListener("click", () => {
+      const nextDark = document.documentElement.dataset.theme !== "dark";
+      document.documentElement.dataset.theme = nextDark ? "dark" : "light";
+      themeBtn.setAttribute("aria-pressed", String(nextDark));
+      themeBtn.innerHTML = `<i data-lucide="${nextDark ? "sun" : "moon"}"></i>`;
+      try {
+        if (typeof localStorage !== "undefined") localStorage.setItem("darshak.theme", nextDark ? "dark" : "light");
+      } catch (_) {}
+      const metaTheme = document.querySelector('meta[name="theme-color"]');
+      if (metaTheme) metaTheme.setAttribute("content", nextDark ? "#081221" : "#f5f8fc");
+      refreshIcons();
+    });
+  }
   function closeSidebar() {
     document.body.classList.remove("sidebar-open");
     if (sidebar) sidebar.classList.remove("is-open");

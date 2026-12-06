@@ -848,17 +848,22 @@ function initializeGovtFeed() {
           <a class="text-link" href="https://sachet.ndma.gov.in/" target="_blank" rel="noopener">Open Official Portal <i data-lucide="external-link"></i></a>
         </div>
         <div class="govt-alert-grid">
-          ${alerts.slice(0, 6).map(item => `
+          ${alerts.slice(0, 6).map(item => {
+            const rawColor = String(item.severity_color || "orange").toLowerCase();
+            const sevClass = rawColor.includes("yellow") ? "sev-yellow"
+              : (rawColor.includes("red") ? "sev-red"
+              : (rawColor.includes("green") ? "sev-green" : "sev-orange"));
+            return `
             <article class="govt-alert-item">
               <div class="govt-item-top">
-                <span class="govt-sev-pill" style="background:${escapeLocalHtml(item.severity_color || "orange")}">${escapeLocalHtml(item.severity || "ALERT")}</span>
+                <span class="govt-sev-pill ${sevClass}"><i class="govt-sev-dot"></i>${escapeLocalHtml(item.severity || "ALERT")}</span>
                 <span class="govt-authority">${escapeLocalHtml(item.authority || "NDMA / SDMA")}</span>
               </div>
               <h3>${escapeLocalHtml(item.disaster_type || "Advisory")}</h3>
               <p class="govt-area">${escapeLocalHtml(item.area || "India")}</p>
               <div class="govt-time">${escapeLocalHtml(item.severity_level || "")} · ${escapeLocalHtml(item.effective_from || "")}</div>
-            </article>
-          `).join("")}
+            </article>`;
+          }).join("")}
         </div>`;
     } else {
       const releases = payload.pib_releases || [];
