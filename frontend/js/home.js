@@ -59,16 +59,7 @@ function renderNewsItem(item, index) {
 }
 
 function mountHeroCyclone() {
-  const art = document.querySelector(".alert-art");
-  if (!art || !window.DarshakCyclone) return;
-  if (art.querySelector(".cyclone-hero-canvas")) return;
-  window.DarshakCyclone.mountCycloneCanvas(art, {
-    theme: "dark",
-    size: 168,
-    particleCount: 44,
-    speed: 0.9,
-    className: "cyclone-hero-canvas"
-  });
+  // Live cyclone animation removed from homepage to prevent UI lag; active on map simulation/view.
 }
 
 let miniMapApi = null;
@@ -779,12 +770,7 @@ function initializeMiniMap(initialProfile) {
         addCycloneTrack(group, trackTask.value);
         addCycloneMarker(group, trackTask.value);
       }
-      if (window.DarshakCyclone && window.DarshakCyclone.createLeafletCycloneLayer) {
-        window.DarshakCyclone.createLeafletCycloneLayer(
-          [trackTask.value.current.lat, trackTask.value.current.lng],
-          { latRadius: 4.5, lngRadius: 4.7, particleCount: 40, speed: 0.9 }
-        ).addTo(map);
-      }
+
     }
   }).catch(error => showToast(error.message, true));
 

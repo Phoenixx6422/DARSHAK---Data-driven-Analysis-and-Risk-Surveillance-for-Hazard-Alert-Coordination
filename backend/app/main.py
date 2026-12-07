@@ -704,6 +704,12 @@ def get_landslide_analysis_endpoint():
     return realtime_service.fetch_live_landslide_analysis()
 
 
+@app.get("/aqi/analysis")
+def get_aqi_analysis_endpoint():
+    """Returns live Open-Meteo Air Quality Index (US AQI, PM2.5, PM10) across India."""
+    return realtime_service.fetch_live_aqi_analysis()
+
+
 @app.get("/earthquake/analysis")
 def get_earthquake_analysis_endpoint():
     """Returns USGS India catalog analysis, 30d M>=4.5 probability forecast, and rolling hindcast warning accuracy."""

@@ -36,7 +36,18 @@
   force = true
 
 [[redirects]]
-  from = "/map/*"
+  from = "/map"
+  to = "/map.html"
+  status = 200
+
+[[redirects]]
+  from = "/map/live-data"
+  to = "/.netlify/functions/live-api"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/aqi/*"
   to = "/.netlify/functions/live-api"
   status = 200
   force = true

@@ -30,14 +30,44 @@ WMO_WEATHER_CODES = {
 }
 
 MONITORED_ZONES = [
-    {"name": "Bay of Bengal", "lat": 18.4, "lng": 88.2},
-    {"name": "Odisha Coast", "lat": 20.2, "lng": 86.8},
-    {"name": "Eastern India", "lat": 23.1, "lng": 84.4},
-    {"name": "Kolkata / Delta", "lat": 22.57, "lng": 88.36},
-    {"name": "Central India", "lat": 21.2, "lng": 78.1},
-    {"name": "Raichur Region", "lat": 16.216, "lng": 77.3566},
-    {"name": "Andhra Coast", "lat": 16.8, "lng": 82.25},
-    {"name": "Assam / Brahmaputra", "lat": 26.4, "lng": 92.4},
+    {"name": "Srinagar, J&K", "lat": 34.08, "lng": 74.79},
+    {"name": "Leh, Ladakh", "lat": 34.15, "lng": 77.58},
+    {"name": "Shimla, Himachal", "lat": 31.10, "lng": 77.17},
+    {"name": "Dehradun, Uttarakhand", "lat": 30.32, "lng": 78.03},
+    {"name": "Amritsar, Punjab", "lat": 31.63, "lng": 74.87},
+    {"name": "New Delhi, NCR", "lat": 28.61, "lng": 77.21},
+    {"name": "Bikaner, Rajasthan", "lat": 28.02, "lng": 73.31},
+    {"name": "Jaipur, Rajasthan", "lat": 26.91, "lng": 75.79},
+    {"name": "Jodhpur, Rajasthan", "lat": 26.24, "lng": 73.02},
+    {"name": "Lucknow, UP", "lat": 26.85, "lng": 80.95},
+    {"name": "Varanasi, UP", "lat": 25.32, "lng": 83.00},
+    {"name": "Patna, Bihar", "lat": 25.59, "lng": 85.14},
+    {"name": "Guwahati, Assam", "lat": 26.14, "lng": 91.74},
+    {"name": "Itanagar, Arunachal", "lat": 27.08, "lng": 93.61},
+    {"name": "Imphal, Manipur", "lat": 24.82, "lng": 93.94},
+    {"name": "Ahmedabad, Gujarat", "lat": 23.02, "lng": 72.57},
+    {"name": "Rajkot, Gujarat", "lat": 22.30, "lng": 70.80},
+    {"name": "Surat, Gujarat", "lat": 21.17, "lng": 72.83},
+    {"name": "Bhopal, MP", "lat": 23.26, "lng": 77.41},
+    {"name": "Indore, MP", "lat": 22.72, "lng": 75.86},
+    {"name": "Ranchi, Jharkhand", "lat": 23.34, "lng": 85.31},
+    {"name": "Kolkata, West Bengal", "lat": 22.57, "lng": 88.36},
+    {"name": "Raipur, Chhattisgarh", "lat": 21.25, "lng": 81.63},
+    {"name": "Nagpur, Maharashtra", "lat": 21.15, "lng": 79.09},
+    {"name": "Bhubaneswar, Odisha Coast", "lat": 20.29, "lng": 85.82},
+    {"name": "Mumbai, Maharashtra", "lat": 19.08, "lng": 72.88},
+    {"name": "Pune, Maharashtra", "lat": 18.52, "lng": 73.86},
+    {"name": "Bay of Bengal", "lat": 18.40, "lng": 88.20},
+    {"name": "Hyderabad, Telangana", "lat": 17.39, "lng": 78.49},
+    {"name": "Visakhapatnam, Andhra", "lat": 17.69, "lng": 83.22},
+    {"name": "Raichur, Karnataka", "lat": 16.22, "lng": 77.36},
+    {"name": "Panaji, Goa", "lat": 15.49, "lng": 73.83},
+    {"name": "Bengaluru, Karnataka", "lat": 12.97, "lng": 77.59},
+    {"name": "Chennai, Tamil Nadu", "lat": 13.08, "lng": 80.27},
+    {"name": "Kochi, Kerala", "lat": 9.93, "lng": 76.27},
+    {"name": "Madurai, Tamil Nadu", "lat": 9.93, "lng": 78.12},
+    {"name": "Thiruvananthapuram, Kerala", "lat": 8.52, "lng": 76.94},
+    {"name": "Port Blair, Andaman", "lat": 11.62, "lng": 92.73},
 ]
 
 
@@ -106,6 +136,8 @@ class RealtimeDataService:
         self.landslide_cache_ts: float = 0.0
         self.earthquake_cache: Optional[Dict[str, Any]] = None
         self.earthquake_cache_ts: float = 0.0
+        self.aqi_cache: Optional[Dict[str, Any]] = None
+        self.aqi_cache_ts: float = 0.0
 
     def reverse_geocode_name(self, lat: float, lon: float) -> str:
         """Resolve human-readable City, State name from coordinates via Nominatim + nearest city fallback."""
@@ -528,6 +560,16 @@ class RealtimeDataService:
                 "windSpeed": w.get("windSpeed", "12 km/h"),
                 "gusts": f"{w.get('wind_gusts_kmh', 18)} km/h",
                 "direction": w.get("wind_direction", "NE"),
+                "location": loc_str,
+                "lastUpdated": now_str
+            }
+        elif layer == "AQI":
+            pt_aqi = self.fetch_point_aqi(lat, lon)
+            return {
+                "usAqi": f"{pt_aqi['us_aqi']} AQI",
+                "category": pt_aqi["category"],
+                "pm25": f"{pt_aqi['pm2_5']} µg/m³",
+                "pm10": f"{pt_aqi['pm10']} µg/m³",
                 "location": loc_str,
                 "lastUpdated": now_str
             }
@@ -995,6 +1037,110 @@ class RealtimeDataService:
         }
         self.earthquake_cache = res
         self.earthquake_cache_ts = time.time()
+        return res
+
+
+    @staticmethod
+    def _aqi_category_color(us_aqi: float):
+        v = float(us_aqi or 0.0)
+        if v <= 50:
+            return ("Good", "#16a34a")
+        if v <= 100:
+            return ("Moderate", "#eab308")
+        if v <= 150:
+            return ("Sensitive", "#f97316")
+        if v <= 200:
+            return ("Unhealthy", "#dc2626")
+        if v <= 300:
+            return ("Very Unhealthy", "#9333ea")
+        return ("Hazardous", "#7f1d1d")
+
+    def fetch_point_aqi(self, lat: float, lon: float) -> Dict[str, Any]:
+        try:
+            url = (
+                f"https://air-quality-api.open-meteo.com/v1/air-quality"
+                f"?latitude={float(lat)}&longitude={float(lon)}"
+                f"&current=us_aqi,european_aqi,pm10,pm2_5,nitrogen_dioxide,ozone"
+            )
+            req = urllib.request.Request(url, headers={"User-Agent": "PDEWS-DARSHak/1.0"})
+            with urllib.request.urlopen(req, timeout=4.0) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            cur = data.get("current") or {}
+            us_aqi = round(float(cur.get("us_aqi") or 58.0))
+            pm25 = round(float(cur.get("pm2_5") or 15.0), 1)
+            pm10 = round(float(cur.get("pm10") or 32.0), 1)
+            no2 = round(float(cur.get("nitrogen_dioxide") or 12.0), 1)
+            o3 = round(float(cur.get("ozone") or 42.0), 1)
+            cat, col = self._aqi_category_color(us_aqi)
+            return {
+                "us_aqi": us_aqi, "category": cat, "color": col,
+                "pm2_5": pm25, "pm10": pm10, "no2": no2, "ozone": o3
+            }
+        except Exception:
+            cat, col = self._aqi_category_color(62)
+            return {"us_aqi": 62, "category": cat, "color": col, "pm2_5": 16.5, "pm10": 34.0, "no2": 14.0, "ozone": 44.0}
+
+    def fetch_live_aqi_analysis(self) -> Dict[str, Any]:
+        if self.aqi_cache and (time.time() - self.aqi_cache_ts) < self.cache_ttl:
+            return self.aqi_cache
+        stations_meta = [z for z in MONITORED_ZONES if "Bay of Bengal" not in z["name"]]
+        lats = ",".join(str(z["lat"]) for z in stations_meta)
+        lons = ",".join(str(z["lng"]) for z in stations_meta)
+        items = []
+        try:
+            url = (
+                f"https://air-quality-api.open-meteo.com/v1/air-quality"
+                f"?latitude={lats}&longitude={lons}"
+                f"&current=us_aqi,european_aqi,pm10,pm2_5,nitrogen_dioxide,ozone"
+            )
+            req = urllib.request.Request(url, headers={"User-Agent": "PDEWS-DARSHak/1.0"})
+            with urllib.request.urlopen(req, timeout=6.0) as resp:
+                raw = json.loads(resp.read().decode("utf-8"))
+            items = raw if isinstance(raw, list) else [raw]
+        except Exception as e:
+            logger.warning(f"Live AQI fetch fallback: {e}")
+
+        stations = []
+        for idx, meta in enumerate(stations_meta):
+            cur = (items[idx].get("current") or {}) if idx < len(items) and isinstance(items[idx], dict) else {}
+            us_aqi = round(float(cur.get("us_aqi") or 65.0))
+            pm25 = round(float(cur.get("pm2_5") or 18.0), 1)
+            pm10 = round(float(cur.get("pm10") or 36.0), 1)
+            no2 = round(float(cur.get("nitrogen_dioxide") or 14.0), 1)
+            o3 = round(float(cur.get("ozone") or 44.0), 1)
+            cat, col = self._aqi_category_color(us_aqi)
+            stations.append({
+                "name": meta["name"],
+                "lat": meta["lat"],
+                "lng": meta["lng"],
+                "us_aqi": us_aqi,
+                "category": cat,
+                "color": col,
+                "pm2_5": pm25,
+                "pm10": pm10,
+                "no2": no2,
+                "ozone": o3
+            })
+
+        stations.sort(key=lambda s: s["us_aqi"], reverse=True)
+        unhealthy = sum(1 for s in stations if s["us_aqi"] > 100)
+        good_cnt = sum(1 for s in stations if s["us_aqi"] <= 50)
+        avg_aqi = round(sum(s["us_aqi"] for s in stations) / max(1, len(stations)))
+        res = {
+            "source": "Open-Meteo Live Global Air Quality & CAMS API",
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+            "summary": {
+                "total_stations": len(stations),
+                "unhealthy_or_sensitive": unhealthy,
+                "good_stations": good_cnt,
+                "avg_aqi": avg_aqi,
+                "max_aqi": stations[0]["us_aqi"] if stations else 0,
+                "most_polluted_city": stations[0]["name"] if stations else "India"
+            },
+            "stations": stations
+        }
+        self.aqi_cache = res
+        self.aqi_cache_ts = time.time()
         return res
 
 

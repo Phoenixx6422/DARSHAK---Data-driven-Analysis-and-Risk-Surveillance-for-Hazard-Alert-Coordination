@@ -6,7 +6,7 @@
     { name: "Landslide", label: "Landslide", icon: "mountain" },
     { name: "Earthquake", label: "Earthquake & Tectonics", icon: "activity" },
     { name: "Cyclone", label: "Cyclone", icon: "tornado" },
-    { name: "Wind", label: "Wind", icon: "wind" },
+    { name: "AQI", label: "AQI", icon: "wind" },
     { name: "Pressure", label: "Pressure", icon: "gauge" }
   ];
   const severityColors = {
@@ -28,6 +28,7 @@
   let floodData = null;
   let landslideData = null;
   let earthquakeData = null;
+  let aqiData = null;
   let activeSim = typeof getActiveSimulation === "function" ? getActiveSimulation() : null;
   let searchMarker;
   let clickMarker;
@@ -470,6 +471,53 @@
     });
   }
 
+  function aqiColorClient(usAqi) {
+    const v = Number(usAqi || 0);
+    if (v <= 50) return "#16a34a";
+    if (v <= 100) return "#eab308";
+    if (v <= 150) return "#f97316";
+    if (v <= 200) return "#dc2626";
+    if (v <= 300) return "#9333ea";
+    return "#7f1d1d";
+  }
+
+  function addAqiRegion(group) {
+    const stations = (aqiData && aqiData.stations) || [];
+    const weights = stations.map(s => [s.lat, s.lng, Math.min(1, Number(s.us_aqi || 0) / 220)]);
+    const heat = createHeatLayer(weights, true);
+    if (heat) heat.addTo(group);
+
+    stations.forEach(s => {
+      const c = s.color || aqiColorClient(s.us_aqi);
+      L.circle([s.lat, s.lng], {
+        radius: 58000 + Math.min(200, Number(s.us_aqi || 0)) * 280,
+        color: c,
+        fillColor: c,
+        weight: 1.8,
+        fillOpacity: 0.25
+      }).bindPopup(
+        `<div class="zone-popup"><strong>${escapeLocalHtml(s.name)}</strong>` +
+        `<span>US AQI: <b>${escapeLocalHtml(s.us_aqi)} (${escapeLocalHtml(s.category)})</b></span><br>` +
+        `<span>PM2.5: ${escapeLocalHtml(s.pm2_5)} µg/m³ · PM10: ${escapeLocalHtml(s.pm10)} µg/m³</span><br>` +
+        `<span>NO₂: ${escapeLocalHtml(s.no2)} · O₃: ${escapeLocalHtml(s.ozone)}</span></div>`
+      ).addTo(group);
+
+      L.marker([s.lat, s.lng], {
+        icon: L.divIcon({
+          className: "aqi-badge-wrap",
+          iconSize: [52, 22],
+          iconAnchor: [26, 11],
+          html: `<span class="aqi-badge-pin" style="background:${escapeLocalHtml(c)};">AQI ${escapeLocalHtml(s.us_aqi)}</span>`
+        })
+      }).bindTooltip(
+        `<strong>${escapeLocalHtml(s.name)}</strong><br>US AQI: <b>${escapeLocalHtml(s.us_aqi)}</b> (${escapeLocalHtml(s.category)})<br>PM2.5: ${escapeLocalHtml(s.pm2_5)} µg/m³ · PM10: ${escapeLocalHtml(s.pm10)} µg/m³`,
+        { sticky: true, direction: "top", className: "glass-stat-tooltip" }
+      ).bindPopup(
+        `<div class="zone-popup"><strong>${escapeLocalHtml(s.name)}</strong><span>US AQI: ${escapeLocalHtml(s.us_aqi)} (${escapeLocalHtml(s.category)})</span></div>`
+      ).addTo(group);
+    });
+  }
+
   function addEarthquakeRegion(group) {
     const regs = (earthquakeData && earthquakeData.regions) || [];
     const quakes = (earthquakeData && earthquakeData.recent_earthquakes) || [];
@@ -521,10 +569,8 @@
       const heat = createHeatLayer(weights);
       if (heat) heat.addTo(group);
       addRainfall(group);
-    } else if (name === "Wind") {
-      const heat = createHeatLayer(weights);
-      if (heat) heat.addTo(group);
-      addWind(group);
+    } else if (name === "AQI") {
+      addAqiRegion(group);
     } else if (name === "Pressure") {
       const heat = createHeatLayer(weights);
       if (heat) heat.addTo(group);
@@ -552,7 +598,13 @@
         : "CURRENT LIVE API TELEMETRY ONLY";
     }
     if (legend) {
-      if (name === "Flood" || name === "Landslide" || name === "Earthquake") {
+      if (name === "AQI") {
+        legend.innerHTML = `
+          <span><i class="legend-dot rg-safe"></i>Good (0–50)</span>
+          <span><i class="legend-dot rg-mod"></i>Moderate (51–100)</span>
+          <span><i class="legend-dot rg-high"></i>Sensitive (101–150)</span>
+          <span><i class="legend-dot rg-crit"></i>Unhealthy (151+)</span>`;
+      } else if (name === "Flood" || name === "Landslide" || name === "Earthquake") {
         legend.innerHTML = `
           <span><i class="legend-dot rg-safe"></i>Safe (Green)</span>
           <span><i class="legend-dot rg-mod"></i>Moderate</span>
@@ -692,6 +744,38 @@
       return;
     }
 
+    if (name === "AQI" && aqiData) {
+      const s = aqiData.summary || {};
+      panel.hidden = false;
+      panel.innerHTML = `
+        <div class="section-title">
+          <div><p class="eyebrow">LIVE AIR QUALITY SURVEILLANCE · ALL INDIA</p><h2>National Air Quality Index (US AQI &amp; Particulates)</h2></div>
+          <span class="updated-pill"><i data-lucide="wind"></i> ${escapeLocalHtml(aqiData.source || "Open-Meteo Air Quality")}</span>
+        </div>
+        <div class="hazard-kpi-grid">
+          <div class="hazard-kpi"><span>Cities Monitored</span><strong>${escapeLocalHtml(s.total_stations)}</strong></div>
+          <div class="hazard-kpi"><span>Mean National AQI</span><strong>${escapeLocalHtml(s.avg_aqi)}</strong></div>
+          <div class="hazard-kpi"><span>Peak City AQI</span><strong style="color:#dc2626;">${escapeLocalHtml(s.max_aqi)} (${escapeLocalHtml(s.most_polluted_city)})</strong></div>
+          <div class="hazard-kpi"><span>Clean Air Cities (≤50)</span><strong style="color:#16a34a;">${escapeLocalHtml(s.good_stations)}</strong></div>
+        </div>
+        <div class="hazard-zone-grid">
+          ${(aqiData.stations || []).slice(0, 16).map(st => `
+            <article class="hazard-zone-card" style="border-left: 4px solid ${escapeLocalHtml(st.color)};">
+              <div class="hz-top">
+                <strong>${escapeLocalHtml(st.name)}</strong>
+                <span class="hz-pill" style="background:${escapeLocalHtml(st.color)};">AQI ${escapeLocalHtml(st.us_aqi)} · ${escapeLocalHtml(st.category)}</span>
+              </div>
+              <div class="hz-meta">
+                <span>PM2.5: <b>${escapeLocalHtml(st.pm2_5)} µg/m³</b> · PM10: <b>${escapeLocalHtml(st.pm10)} µg/m³</b></span>
+                <span>NO₂: <b>${escapeLocalHtml(st.no2)}</b> · O₃: <b>${escapeLocalHtml(st.ozone)}</b></span>
+              </div>
+            </article>
+          `).join("")}
+        </div>`;
+      refreshIcons();
+      return;
+    }
+
     panel.hidden = true;
     panel.innerHTML = "";
   }
@@ -701,6 +785,8 @@
       try { floodData = await getFloodAnalysis(); delete layerCache["Flood"]; } catch (e) { showMapError(e.message); }
     } else if (name === "Landslide" && !landslideData && typeof getLandslideAnalysis === "function") {
       try { landslideData = await getLandslideAnalysis(); delete layerCache["Landslide"]; } catch (e) { showMapError(e.message); }
+    } else if (name === "AQI" && !aqiData && typeof getAqiAnalysis === "function") {
+      try { aqiData = await getAqiAnalysis(); delete layerCache["AQI"]; } catch (e) { showMapError(e.message); }
     } else if (name === "Earthquake" && !earthquakeData && typeof getEarthquakeAnalysis === "function") {
       try { earthquakeData = await getEarthquakeAnalysis(); delete layerCache["Earthquake"]; } catch (e) { showMapError(e.message); }
     }
@@ -726,7 +812,7 @@
         || (resolvedName === "Flood" && target === "flood")
         || (resolvedName === "Landslide" && target === "landslide")
         || (resolvedName === "Earthquake" && target === "earthquake")
-        || ((resolvedName === "Risk Zones" || resolvedName === "Cyclone" || resolvedName === "Wind" || resolvedName === "Pressure") && target === "map");
+        || ((resolvedName === "Risk Zones" || resolvedName === "Cyclone" || resolvedName === "AQI" || resolvedName === "Pressure") && target === "map");
       pill.classList.toggle("is-active", on);
     });
 
@@ -790,7 +876,7 @@
       gusts: "wind", direction: "compass", trend: "activity", status: "tornado",
       motion: "navigation", pattern: "cloud-lightning", landfall: "flag",
       highestRiskZone: "mountain", riskScore: "gauge", sensitiveZones: "triangle-alert",
-      events30d: "activity", maxMag365d: "zap", backtestHitRate: "check-circle-2", warningPrecision: "target"
+      events30d: "activity", maxMag365d: "zap", backtestHitRate: "check-circle-2", warningPrecision: "target", usAqi: "gauge", category: "wind", pm25: "cloud", pm10: "cloud-fog"
     };
     const labels = {
       windSpeed: "Wind Speed", pressure: "Pressure", location: "Location", rainfall: "Rainfall",
@@ -798,7 +884,7 @@
       gusts: "Wind Gusts", direction: "Direction", trend: "Pressure Trend", status: "Status",
       motion: "Motion", pattern: "Pattern", landfall: "Landfall",
       highestRiskZone: "Peak Susceptible Zone", riskScore: "Peak Score", sensitiveZones: "Sensitive Slopes",
-      events30d: "Quakes (Last 30d)", maxMag365d: "Max Mag (365d)", backtestHitRate: "Warning Hit Rate", warningPrecision: "Precision"
+      events30d: "Quakes (Last 30d)", maxMag365d: "Max Mag (365d)", backtestHitRate: "Warning Hit Rate", warningPrecision: "Precision", usAqi: "US AQI", category: "Air Quality", pm25: "PM2.5", pm10: "PM10"
     };
     container.innerHTML = Object.entries(data)
       .filter(([key]) => !nonMetricKeys.includes(key))

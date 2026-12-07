@@ -183,6 +183,14 @@ const mockFallback = {
       "location": "Nellore–Tuni coast",
       "lastUpdated": "IMD forecast, 17 Nov"
     },
+    "AQI": {
+      "usAqi": "84 AQI",
+      "category": "Moderate",
+      "pm25": "27.4 µg/m³",
+      "pm10": "54.2 µg/m³",
+      "location": "Raichur, Karnataka",
+      "lastUpdated": "Live Demo Snapshot"
+    },
     "Pressure": {
       "pressure": "1002 hPa (16 Nov)",
       "trend": "Not reported since 16 Nov",
@@ -871,6 +879,21 @@ async function getLandslideAnalysis() {
   };
 }
 
+async function getAqiAnalysis() {
+  if (!USE_MOCK) return requestApi("/aqi/analysis");
+  return {
+    source: "Open-Meteo Air Quality & CAMS (Demo Snapshot)",
+    updated_at: new Date().toISOString(),
+    summary: { total_stations: 4, unhealthy_or_sensitive: 1, good_stations: 1, avg_aqi: 88, max_aqi: 162, most_polluted_city: "New Delhi, NCR" },
+    stations: [
+      { name: "New Delhi, NCR", lat: 28.61, lng: 77.21, us_aqi: 162, category: "Unhealthy", color: "#dc2626", pm2_5: 76.2, pm10: 138.0, no2: 42.1, ozone: 54.0 },
+      { name: "Mumbai, Maharashtra", lat: 19.08, lng: 72.88, us_aqi: 88, category: "Moderate", color: "#eab308", pm2_5: 29.5, pm10: 58.2, no2: 24.4, ozone: 48.0 },
+      { name: "Raichur, Karnataka", lat: 16.22, lng: 77.36, us_aqi: 62, category: "Moderate", color: "#eab308", pm2_5: 17.4, pm10: 38.0, no2: 12.1, ozone: 42.0 },
+      { name: "Kochi, Kerala", lat: 9.93, lng: 76.27, us_aqi: 38, category: "Good", color: "#16a34a", pm2_5: 9.2, pm10: 19.5, no2: 8.0, ozone: 35.0 }
+    ]
+  };
+}
+
 async function getEarthquakeAnalysis() {
   if (!USE_MOCK) return requestApi("/earthquake/analysis");
   return {
@@ -900,6 +923,6 @@ if (typeof module !== "undefined") {
     getLiveData, getCycloneTrack, getProfile, getProfileUserKey, saveProfile, sendSupportMessage,
     getActiveSimulation, setActiveSimulation, clearActiveSimulation,
     getSimulationPresets, runDisasterSimulation,
-    getGovtAlerts, getFloodAnalysis, getLandslideAnalysis, getEarthquakeAnalysis
+    getGovtAlerts, getFloodAnalysis, getLandslideAnalysis, getAqiAnalysis, getEarthquakeAnalysis
   };
 }

@@ -1,5 +1,10 @@
 {
-  "Risk Zones": { "windSpeed": "120–130 km/h (landfall)", "pressure": "1002 hPa (16 Nov)", "location": "Nellore–Tuni coast", "lastUpdated": "17 Nov, 02:30 IST" },
+  "Risk Zones": {
+    "windSpeed": "120–130 km/h (landfall)",
+    "pressure": "1002 hPa (16 Nov)",
+    "location": "Nellore–Tuni coast",
+    "lastUpdated": "17 Nov, 02:30 IST"
+  },
   "Cyclone": {
     "status": "Cyclonic storm, 62–88 km/h",
     "location": "12.2°N, 85.7°E",
@@ -11,15 +16,56 @@
     "landfall": "Nellore–Tuni, 20 Nov noon",
     "lastUpdated": "17 Nov, 02:30 IST",
     "timeline": [
-      { "time": "17 Nov, evening", "text": "Severe cyclonic storm over the west-central Bay of Bengal" },
-      { "time": "19 Nov, late", "text": "Very severe cyclonic storm: winds 115–125 km/h, gusts 140 km/h" },
-      { "time": "20 Nov, about 11:30 IST", "text": "Landfall between Nellore and Tuni: winds 120–130 km/h, gusts 145 km/h" },
-      { "time": "20 Nov, late", "text": "Over land, winds ease to 90–100 km/h" }
+      {
+        "time": "17 Nov, evening",
+        "text": "Severe cyclonic storm over the west-central Bay of Bengal"
+      },
+      {
+        "time": "19 Nov, late",
+        "text": "Very severe cyclonic storm: winds 115–125 km/h, gusts 140 km/h"
+      },
+      {
+        "time": "20 Nov, about 11:30 IST",
+        "text": "Landfall between Nellore and Tuni: winds 120–130 km/h, gusts 145 km/h"
+      },
+      {
+        "time": "20 Nov, late",
+        "text": "Over land, winds ease to 90–100 km/h"
+      }
     ],
     "note": "Solid line: observed track (IMD). Dashed line and dots: approximate path, because IMD gives the direction and landfall window, not every point. IMD orange alert for Andhra Pradesh and south Odisha coasts (17 Nov)."
   },
-  "Rainfall": { "rainfall": "≥210 mm / 24h (isolated)", "intensity": "Extremely heavy", "location": "North coastal Andhra", "lastUpdated": "IMD forecast, 17 Nov" },
-  "Flood": { "affectedArea": "Prakasam to Kakinada coast", "alertLevel": "Storm surge 1–1.5 m", "location": "Six Andhra districts", "lastUpdated": "IMD, 16 Nov, 16:00 IST" },
-  "Wind": { "windSpeed": "120–130 km/h (landfall)", "gusts": "145 km/h (landfall)", "direction": "Anticlockwise, moving NNW", "location": "Nellore–Tuni coast", "lastUpdated": "IMD forecast, 17 Nov" },
-  "Pressure": { "pressure": "1002 hPa (16 Nov)", "trend": "Not reported since 16 Nov", "location": "11.7°N, 86.0°E", "lastUpdated": "16 Nov, 11:30 IST" }
+  "Rainfall": {
+    "rainfall": "≥210 mm / 24h (isolated)",
+    "intensity": "Extremely heavy",
+    "location": "North coastal Andhra",
+    "lastUpdated": "IMD forecast, 17 Nov"
+  },
+  "Flood": {
+    "affectedArea": "Prakasam to Kakinada coast",
+    "alertLevel": "Storm surge 1–1.5 m",
+    "location": "Six Andhra districts",
+    "lastUpdated": "IMD, 16 Nov, 16:00 IST"
+  },
+  "Wind": {
+    "windSpeed": "120–130 km/h (landfall)",
+    "gusts": "145 km/h (landfall)",
+    "direction": "Anticlockwise, moving NNW",
+    "location": "Nellore–Tuni coast",
+    "lastUpdated": "IMD forecast, 17 Nov"
+  },
+  "Pressure": {
+    "pressure": "1002 hPa (16 Nov)",
+    "trend": "Not reported since 16 Nov",
+    "location": "11.7°N, 86.0°E",
+    "lastUpdated": "16 Nov, 11:30 IST"
+  },
+  "AQI": {
+    "usAqi": "84 AQI",
+    "category": "Moderate",
+    "pm25": "27.4 µg/m³",
+    "pm10": "54.2 µg/m³",
+    "location": "Raichur, Karnataka",
+    "lastUpdated": "Live Demo Snapshot"
+  }
 }

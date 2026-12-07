@@ -82,7 +82,7 @@ def test_frontend_static_serving():
     assert "<!doctype html>" in response.text.lower()
     login_response = client.get("/ui/login.html")
     assert login_response.status_code == 200
-    assert "darshac" in login_response.text.lower()
+    assert "darshak" in login_response.text.lower()
 
 def test_frontend_auth_session_and_guest():
     guest_res = client.post("/auth/guest", json={})

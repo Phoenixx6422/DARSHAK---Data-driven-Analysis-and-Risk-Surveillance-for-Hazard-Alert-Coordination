@@ -33,7 +33,7 @@
 
   const horizontalItems = [
     { id: "home", label: "Home", href: "index.html", icon: "house", active: page === "home" },
-    { id: "map", label: "View Map", href: "map.html", icon: "map", active: page === "map" && (!currentMapLayer || currentMapLayer === "Risk Zones" || currentMapLayer === "Cyclone" || currentMapLayer === "Wind" || currentMapLayer === "Pressure") },
+    { id: "map", label: "View Map", href: "map.html", icon: "map", active: page === "map" && (!currentMapLayer || currentMapLayer === "Risk Zones" || currentMapLayer === "Cyclone" || currentMapLayer === "AQI" || currentMapLayer === "Pressure") },
     { id: "precipitation", label: "Precipitation", href: "map.html?layer=Rainfall", icon: "cloud-rain", active: page === "map" && currentMapLayer === "Rainfall" },
     { id: "flood", label: "Flood Risk", href: "map.html?layer=Flood", icon: "waves", active: page === "map" && currentMapLayer === "Flood" },
     { id: "landslide", label: "Landslide", href: "map.html?layer=Landslide", icon: "mountain", active: page === "map" && currentMapLayer === "Landslide" },
@@ -66,7 +66,7 @@
     { id: "Landslide", label: "Landslide", icon: "mountain" },
     { id: "Earthquake", label: "Earthquake & Tectonics", icon: "activity" },
     { id: "Cyclone", label: "Cyclone", icon: "tornado" },
-    { id: "Wind", label: "Wind", icon: "wind" },
+    { id: "AQI", label: "AQI", icon: "wind" },
     { id: "Pressure", label: "Pressure", icon: "gauge" }
   ];
 
