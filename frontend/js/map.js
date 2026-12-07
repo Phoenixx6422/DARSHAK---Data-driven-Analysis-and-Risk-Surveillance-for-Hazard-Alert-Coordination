@@ -1,8 +1,7 @@
 (() => {
   const layerDefinitions = [
     { name: "Risk Zones", label: "General Live Map", icon: "shield-alert" },
-    { name: "Rainfall", label: "Precipitation", icon: "cloud-rain" },
-    { name: "Flood", label: "Flood Risk", icon: "waves" },
+    { name: "Flood", label: "Flood & Precipitation", icon: "waves" },
     { name: "Landslide", label: "Landslide", icon: "mountain" },
     { name: "Earthquake", label: "Earthquake & Tectonics", icon: "activity" },
     { name: "Cyclone", label: "Cyclone", icon: "tornado" },
@@ -217,6 +216,7 @@
   }
 
   function addFloodRegion(group) {
+    addRainfall(group);
     if (track && track.active && track.surge && typeof addSurgeZone === "function") {
       addSurgeZone(group, track);
     }
@@ -552,10 +552,7 @@
   function buildLayer(name) {
     if (layerCache[name]) return layerCache[name];
     const group = L.layerGroup();
-    const weights = zones.map(zone => {
-      const weight = name === "Rainfall" ? Math.min(1, zone.weight * 1.15) : zone.weight;
-      return [zone.lat, zone.lng, weight];
-    });
+    const weights = zones.map(zone => [zone.lat, zone.lng, zone.weight]);
 
     if (name === "Flood") {
       addFloodRegion(group);
@@ -567,10 +564,7 @@
       const heat = createHeatLayer(weights);
       if (heat) heat.addTo(group);
       addCyclone(group, true);
-    } else if (name === "Rainfall") {
-      const heat = createHeatLayer(weights);
-      if (heat) heat.addTo(group);
-      addRainfall(group);
+
     } else if (name === "AQI") {
       addAqiRegion(group);
     } else if (name === "Pressure") {
@@ -582,7 +576,7 @@
       if (heat) heat.addTo(group);
     }
 
-    if (name === "Risk Zones" || name === "Rainfall") addZonePopups(group);
+    if (name === "Risk Zones") addZonePopups(group);
     if (name === "Risk Zones") addCyclone(group, false);
     layerCache[name] = group;
     return group;
@@ -631,7 +625,7 @@
       panel.hidden = false;
       panel.innerHTML = `
         <div class="section-title">
-          <div><p class="eyebrow">HYDROLOGICAL FLOOD ANALYSIS · RED–GREEN RISK SCALE</p><h2>Indian River Basins &amp; Urban Flood Risk</h2></div>
+          <div><p class="eyebrow">HYDROLOGICAL FLOOD &amp; LIVE PRECIPITATION · RED–GREEN RISK SCALE</p><h2>Indian River Basins, Rainfall &amp; Flood Risk</h2></div>
           <span class="updated-pill"><i data-lucide="waves"></i> ${escapeLocalHtml(floodData.source || "Open-Meteo GloFAS")}</span>
         </div>
         <div class="hazard-kpi-grid">
@@ -797,7 +791,8 @@
   const TECTONIC_ALLOWED_LAYERS = new Set(["Earthquake"]);
 
   async function updateActiveLayer(name) {
-    const resolvedName = layerDefinitions.some(l => l.name === name) ? name : "Risk Zones";
+    const normalized = name === "Rainfall" ? "Flood" : name;
+    const resolvedName = layerDefinitions.some(l => l.name === normalized) ? normalized : "Risk Zones";
     currentLayer = resolvedName;
 
     document.querySelectorAll(".layer-nav-item, .h-layer-pill, .bubble-pill[data-layer]").forEach(button => {
@@ -810,8 +805,7 @@
     });
     document.querySelectorAll(".h-nav-pill, .nav-item[data-vnav]").forEach(pill => {
       const target = pill.dataset.hnav || pill.dataset.vnav;
-      const on = (resolvedName === "Rainfall" && target === "precipitation")
-        || (resolvedName === "Flood" && target === "flood")
+      const on = (resolvedName === "Flood" && target === "flood")
         || (resolvedName === "Landslide" && target === "landslide")
         || (resolvedName === "Earthquake" && target === "earthquake")
         || ((resolvedName === "Risk Zones" || resolvedName === "Cyclone" || resolvedName === "AQI" || resolvedName === "Pressure") && target === "map");
@@ -1101,7 +1095,8 @@
       return;
     }
     const params = new URLSearchParams(window.location.search);
-    const initialLayer = params.get("layer") || "Risk Zones";
+    const rawLayer = params.get("layer") || "Risk Zones";
+    const initialLayer = rawLayer === "Rainfall" ? "Flood" : rawLayer;
     if (layerDefinitions.some(l => l.name === initialLayer)) currentLayer = initialLayer;
 
     const mapEl = document.getElementById("risk-map");

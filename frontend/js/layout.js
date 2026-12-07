@@ -34,8 +34,7 @@
   const horizontalItems = [
     { id: "home", label: "Home", href: "index.html", icon: "house", active: page === "home" },
     { id: "map", label: "View Map", href: "map.html", icon: "map", active: page === "map" && (!currentMapLayer || currentMapLayer === "Risk Zones" || currentMapLayer === "Cyclone" || currentMapLayer === "AQI" || currentMapLayer === "Pressure") },
-    { id: "precipitation", label: "Precipitation", href: "map.html?layer=Rainfall", icon: "cloud-rain", active: page === "map" && currentMapLayer === "Rainfall" },
-    { id: "flood", label: "Flood Risk", href: "map.html?layer=Flood", icon: "waves", active: page === "map" && currentMapLayer === "Flood" },
+    { id: "flood", label: "Flood & Rain", href: "map.html?layer=Flood", icon: "waves", active: page === "map" && (currentMapLayer === "Flood" || currentMapLayer === "Rainfall") },
     { id: "landslide", label: "Landslide", href: "map.html?layer=Landslide", icon: "mountain", active: page === "map" && currentMapLayer === "Landslide" },
     { id: "earthquake", label: "Earthquake", href: "map.html?layer=Earthquake", icon: "activity", active: page === "map" && currentMapLayer === "Earthquake" },
     { id: "news", label: "News", href: "news.html", icon: "newspaper", active: page === "news" },
@@ -61,8 +60,7 @@
 
   const layers = [
     { id: "Risk Zones", label: "General Live Map", icon: "shield-alert" },
-    { id: "Rainfall", label: "Precipitation", icon: "cloud-rain" },
-    { id: "Flood", label: "Flood Risk", icon: "waves" },
+    { id: "Flood", label: "Flood & Precipitation", icon: "waves" },
     { id: "Landslide", label: "Landslide", icon: "mountain" },
     { id: "Earthquake", label: "Earthquake & Tectonics", icon: "activity" },
     { id: "Cyclone", label: "Cyclone", icon: "tornado" },

@@ -159,7 +159,7 @@ async function initializeHome() {
           : (text.includes("landslide") ? "Landslide"
           : (text.includes("earthquake") ? "Earthquake"
           : (text.includes("cyclone") ? "Cyclone"
-          : (text.includes("rain") ? "Rainfall" : ""))));
+          : (text.includes("rain") ? "Flood" : ""))));
         heroMapBtn.href = targetLayer ? `map.html?layer=${encodeURIComponent(targetLayer)}` : "map.html";
       }
       mountHeroCyclone();
