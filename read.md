@@ -6,7 +6,7 @@
 
 ## 1. Project Overview & Non-Negotiable Architectural Rules
 
-- **Project Name:** **DARSHAK** (`Darshac` UI brand) / **PDEWS** (Pre-Disaster Management & Early Warning System)
+- **Project Name:** **DARSHAK** (bold **DARSHAK** brand) / **PDEWS** (Pre-Disaster Management & Early Warning System)
 - **GitHub Repository:** `https://github.com/Phoenixx6422/DARSHAK---Data-driven-Analysis-and-Risk-Surveillance-for-Hazard-Alert-Coordination` (branch: `main`)
 - **Primary Goals:**
   1. Monitor real-time meteorological, hydrological, coastal, terrain, seismic, and official Indian Government alerts across India.

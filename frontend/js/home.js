@@ -153,7 +153,8 @@ async function initializeHome() {
       document.getElementById("alert-kicker").textContent = "ALL CLEAR";
       document.getElementById("alert-title").textContent = "No active alerts";
       document.getElementById("alert-description").textContent = "There are no high or critical alerts for your area right now. Check back for updates.";
-      hero.querySelector(".carousel-dots").hidden = true;
+      const dotsEl = hero.querySelector(".carousel-dots");
+      if (dotsEl) dotsEl.hidden = true;
       const heroMapBtn = document.getElementById("hero-view-map-btn");
       if (heroMapBtn) heroMapBtn.href = "map.html";
     } else {
