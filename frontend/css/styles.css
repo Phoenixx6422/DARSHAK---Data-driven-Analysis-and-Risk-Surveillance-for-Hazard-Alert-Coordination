@@ -1442,8 +1442,11 @@ html[data-theme="dark"] .leaflet-popup-tip {
   backdrop-filter: blur(16px);
 }
 html[data-theme="dark"] .zone-popup span { color: #cbd5e1; }
-html[data-theme="dark"] .leaflet-tile-pane {
+html[data-theme="dark"] .leaflet-container:not(.is-satellite-active) .leaflet-tile-pane {
   filter: brightness(0.78) contrast(1.08) invert(0.92) hue-rotate(195deg) saturate(0.85);
+}
+html[data-theme="dark"] .leaflet-container.is-satellite-active .leaflet-tile-pane {
+  filter: none !important;
 }
 html[data-theme="dark"] #use-my-gps-button {
   background: rgba(30, 41, 59, 0.8) !important;
@@ -1496,8 +1499,51 @@ html[data-theme="dark"] .login-card {
 }
 html[data-theme="dark"] .login-intro { color: #94a3b8; }
 
+html[data-theme="dark"] #simulation-modal > div {
+  background: #0f172a !important;
+  border-color: rgba(148, 163, 184, 0.3) !important;
+  color: #f1f5f9 !important;
+}
+html[data-theme="dark"] #simulation-modal > div > div:first-child {
+  background: #131f33 !important;
+  border-bottom-color: rgba(148, 163, 184, 0.24) !important;
+}
+html[data-theme="dark"] #simulation-modal > div > div:nth-child(2) {
+  background: #17243b !important;
+  border-bottom-color: rgba(148, 163, 184, 0.24) !important;
+}
+html[data-theme="dark"] #simulation-modal .sim-preset-btn {
+  background: rgba(30, 41, 59, 0.94) !important;
+  color: #f1f5f9 !important;
+  border-color: rgba(148, 163, 184, 0.38) !important;
+}
+html[data-theme="dark"] #simulation-modal .sim-preset-btn:hover {
+  background: rgba(51, 65, 85, 0.96) !important;
+}
+html[data-theme="dark"] #simulation-modal h2,
+html[data-theme="dark"] #simulation-modal h3,
 html[data-theme="dark"] #simulation-modal label,
-html[data-theme="dark"] #simulation-modal p { color: #cbd5e1 !important; }
+html[data-theme="dark"] #simulation-modal strong,
+html[data-theme="dark"] #simulation-modal #sim-result-score,
+html[data-theme="dark"] #simulation-modal #sim-result-title {
+  color: #f8fafc !important;
+}
+html[data-theme="dark"] #simulation-modal p,
+html[data-theme="dark"] #simulation-modal #sim-result-advisory,
+html[data-theme="dark"] #simulation-modal #sim-result-threat,
+html[data-theme="dark"] #simulation-modal > div > div:nth-child(2) > span {
+  color: #cbd5e1 !important;
+}
+html[data-theme="dark"] #close-simulation-modal-btn {
+  color: #cbd5e1 !important;
+}
+html[data-theme="dark"] #sim-result-container > div > div {
+  background: #17243b !important;
+  border-color: rgba(148, 163, 184, 0.28) !important;
+}
+html[data-theme="dark"] #sim-result-container div[style*="background: #ffffff"] {
+  background: #0f172a !important;
+}
 
 .aqi-badge-wrap { background: transparent; border: 0; }
 .aqi-badge-pin {

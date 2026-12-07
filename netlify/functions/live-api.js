@@ -142,7 +142,7 @@ const SIMULATION_PRESETS = [
 ];
 
 const DEFAULT_PROFILE = {
-  name: "DARSHak User",
+  name: "DARSHAK User",
   email: "",
   phone: "",
   location: "Raichur, Karnataka",
@@ -180,13 +180,15 @@ function resolveUserKey(qs, body) {
 function getCloudProfileStore(event) {
   if (!netlifyBlobs) return null;
   try {
-    if (typeof netlifyBlobs.connectLambda === "function" && event) {
+    if (typeof netlifyBlobs.connectLambda === "function" && event && event.blobs) {
       netlifyBlobs.connectLambda(event);
     }
     if (typeof netlifyBlobs.getStore === "function") {
-      return netlifyBlobs.getStore({ name: "darshak-cloud-profiles" });
+      return netlifyBlobs.getStore({ name: "darshak-cloud-profiles", consistency: "strong" });
     }
-  } catch (_) {}
+  } catch (err) {
+    console.warn("Netlify Blobs init warning:", err && err.message ? err.message : err);
+  }
   return null;
 }
 

@@ -421,6 +421,8 @@
 
   function setSatelliteMode(enabled, skipBaseSwap = false) {
     satelliteMode = Boolean(enabled);
+    const mapContainer = document.getElementById("risk-map");
+    if (mapContainer) mapContainer.classList.toggle("is-satellite-active", satelliteMode);
     if (map && grayBaseLayer && satelliteBaseLayer && !skipBaseSwap) {
       if (satelliteMode) {
         if (map.hasLayer(grayBaseLayer)) map.removeLayer(grayBaseLayer);

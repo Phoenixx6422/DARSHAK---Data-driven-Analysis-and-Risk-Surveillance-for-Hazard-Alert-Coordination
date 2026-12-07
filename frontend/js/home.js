@@ -692,6 +692,8 @@ function initializeMiniMap(initialProfile) {
         miniStreet.addTo(map);
         miniStreetLabels.addTo(map);
       }
+      const miniContainer = document.getElementById("mini-map");
+      if (miniContainer) miniContainer.classList.toggle("is-satellite-active", miniSatActive);
       miniSatBtn.classList.toggle("is-active", miniSatActive);
       miniSatBtn.setAttribute("aria-pressed", String(miniSatActive));
     });

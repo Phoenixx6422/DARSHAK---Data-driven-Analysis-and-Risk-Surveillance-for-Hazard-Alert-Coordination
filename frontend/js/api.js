@@ -275,7 +275,15 @@ async function loginOrRegister(payload) {
   if (typeof sessionStorage !== "undefined") {
     sessionStorage.setItem("darshak.session", JSON.stringify(session));
   }
+  if (!USE_MOCK && typeof localStorage !== "undefined") {
+    try { localStorage.setItem("darshak.session", JSON.stringify({ name: session.name, mode: session.mode, userKey: getProfileUserKeyFromSession(session) })); } catch (_) {}
+  }
   return session;
+}
+
+function getProfileUserKeyFromSession(session) {
+  const raw = (session && (session.email || session.phone || session.sub || session.userKey)) || "default";
+  return String(raw).trim().toLowerCase() || "default";
 }
 
 async function loginWithGoogle(googleUser) {
@@ -293,11 +301,16 @@ async function loginWithGoogle(googleUser) {
   if (typeof sessionStorage !== "undefined") {
     sessionStorage.setItem("darshak.session", JSON.stringify(session));
   }
+  if (!USE_MOCK && typeof localStorage !== "undefined") {
+    try { localStorage.setItem("darshak.session", JSON.stringify(session)); } catch (_) {}
+  }
   const currentProfile = await getProfile();
   await saveProfile({
     ...currentProfile,
-    name: session.name || currentProfile.name,
-    email: session.email || currentProfile.email,
+    name: currentProfile.name && currentProfile.name !== "DARSHAK User" && currentProfile.name !== "DARSHak User"
+      ? currentProfile.name
+      : (session.name || currentProfile.name),
+    email: session.email || currentProfile.email || "",
     picture: session.picture || currentProfile.picture || ""
   });
   return session;
@@ -314,13 +327,31 @@ async function continueAsGuest() {
 }
 
 function getSession() {
-  if (typeof sessionStorage === "undefined") return null;
-  try { return JSON.parse(sessionStorage.getItem("darshak.session")); } catch (_) { return null; }
+  if (typeof sessionStorage !== "undefined") {
+    try {
+      const s = JSON.parse(sessionStorage.getItem("darshak.session"));
+      if (s) return s;
+    } catch (_) {}
+  }
+  if (!USE_MOCK && typeof localStorage !== "undefined") {
+    try {
+      const persisted = JSON.parse(localStorage.getItem("darshak.session"));
+      if (persisted) return persisted;
+    } catch (_) {}
+  }
+  return null;
 }
 
 function clearSession() {
   if (typeof sessionStorage !== "undefined") {
     sessionStorage.removeItem("darshak.session");
+    sessionStorage.removeItem("darshak.profile.details");
+  }
+  if (typeof localStorage !== "undefined") {
+    try {
+      localStorage.removeItem("darshak.session");
+      localStorage.removeItem("darshak.profile.details");
+    } catch (_) {}
   }
 }
 
@@ -589,41 +620,27 @@ async function getCycloneTrack() {
 }
 
 function getProfileUserKey() {
-  const session = getSession();
-  const raw = (session && (session.email || session.phone || session.sub)) || "default";
-  return String(raw).trim().toLowerCase() || "default";
+  return getProfileUserKeyFromSession(getSession());
 }
 
 async function getProfile() {
   if (!USE_MOCK) {
-    const userKey = getProfileUserKey();
-    let remote = null;
-    try {
-      remote = await requestApi(`/profile?userKey=${encodeURIComponent(userKey)}`);
-    } catch (_) {}
-    const readJson = (store, key) => {
-      if (!store) return null;
-      try { return JSON.parse(store.getItem(key)); } catch (_) { return null; }
-    };
-    const rawLocal =
-      readJson(typeof localStorage !== "undefined" ? localStorage : null, "darshak.profile.details") ||
-      readJson(typeof sessionStorage !== "undefined" ? sessionStorage : null, "darshak.profile.details");
-    const localMatchesUser = rawLocal && (!rawLocal.userKey || rawLocal.userKey === userKey);
-    const localEdits = localMatchesUser ? rawLocal : null;
-    let merged;
-    if (remote && Object.keys(remote).length) {
-      const remoteNewer = !localEdits || !localEdits.updatedAt || (remote.updatedAt && remote.updatedAt >= localEdits.updatedAt);
-      merged = remoteNewer ? { ...remote } : { ...remote, ...localEdits };
-      if (remoteNewer && typeof localStorage !== "undefined") {
-        try { localStorage.setItem("darshak.profile.details", JSON.stringify(merged)); } catch (_) {}
-      }
-    } else {
-      merged = localEdits ? { ...localEdits } : {};
+    // Clear any legacy local browser profile details so sensitive fields reside only in cloud
+    if (typeof localStorage !== "undefined") {
+      try { localStorage.removeItem("darshak.profile.details"); } catch (_) {}
     }
+    if (typeof sessionStorage !== "undefined") {
+      try { sessionStorage.removeItem("darshak.profile.details"); } catch (_) {}
+    }
+    const userKey = getProfileUserKey();
+    const remote = await requestApi(`/profile?userKey=${encodeURIComponent(userKey)}`);
+    const merged = remote && typeof remote === "object" ? { ...remote } : {};
     const session = getSession();
     if (session && session.mode === "google") {
-      merged.name = merged.name || session.name;
-      merged.email = merged.email || session.email;
+      merged.name = merged.name && merged.name !== "DARSHAK User" && merged.name !== "DARSHak User"
+        ? merged.name
+        : (session.name || merged.name);
+      merged.email = merged.email || session.email || "";
       merged.picture = session.picture || merged.picture || "";
     } else if (session && session.mode === "registered") {
       merged.name = merged.name || session.name;
@@ -661,25 +678,17 @@ async function saveProfile(data) {
   if (!USE_MOCK) {
     const userKey = getProfileUserKey();
     const payload = { ...data, userKey, updatedAt: new Date().toISOString() };
-    let saved = payload;
-    try {
-      const remoteSaved = await requestApi(`/profile?userKey=${encodeURIComponent(userKey)}`, {
-        method: "PUT",
-        body: JSON.stringify(payload)
-      });
-      if (remoteSaved && typeof remoteSaved === "object") {
-        saved = remoteSaved;
-      }
-    } catch (_) {
-      saved = { ...payload, cloud_persisted: false };
-    }
+    const saved = await requestApi(`/profile?userKey=${encodeURIComponent(userKey)}`, {
+      method: "PUT",
+      body: JSON.stringify(payload)
+    });
     if (typeof localStorage !== "undefined") {
-      try { localStorage.setItem("darshak.profile.details", JSON.stringify(saved)); } catch (_) {}
+      try { localStorage.removeItem("darshak.profile.details"); } catch (_) {}
     }
     if (typeof sessionStorage !== "undefined") {
-      try { sessionStorage.setItem("darshak.profile.details", JSON.stringify(saved)); } catch (_) {}
+      try { sessionStorage.removeItem("darshak.profile.details"); } catch (_) {}
     }
-    if (typeof localStorage !== "undefined" && saved.location && Number.isFinite(Number(saved.lat)) && Number.isFinite(Number(saved.lng))) {
+    if (typeof localStorage !== "undefined" && saved && saved.location && Number.isFinite(Number(saved.lat)) && Number.isFinite(Number(saved.lng))) {
       localStorage.setItem("darshak.location", JSON.stringify({
         name: saved.location,
         lat: saved.lat,
