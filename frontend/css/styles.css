@@ -2049,3 +2049,18 @@ html[data-theme="dark"] .home-feedback-row input {
   color: #f1f5f9;
 }
 html[data-theme="dark"] .home-feedback-status { color: #34d399; }
+.news-item-link {
+  display: flex;
+  text-decoration: none;
+  color: inherit;
+  cursor: pointer;
+}
+.news-item-link:hover h3 { color: var(--blue); }
+.news-open-badge {
+  display: inline-block;
+  margin-left: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--blue);
+  opacity: 0.82;
+}

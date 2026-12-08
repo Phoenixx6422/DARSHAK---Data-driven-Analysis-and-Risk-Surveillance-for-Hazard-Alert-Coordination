@@ -50,12 +50,16 @@ function animateNumber(element, target, suffix = "", duration = 620) {
 function renderNewsItem(item, index) {
   const image = escapeLocalHtml(item.image);
   const headline = escapeLocalHtml(item.headline);
-  return `<article class="news-item animate-in" style="--stagger:${index}">
+  const direct = (item && (item.url || item.link)) ? String(item.url || item.link).trim() : "";
+  const href = /^https?:\/\//i.test(direct)
+    ? direct
+    : `https://news.google.com/search?q=${encodeURIComponent(item && item.headline ? item.headline : "India weather warning")}&hl=en-IN&gl=IN`;
+  return `<a class="news-item news-item-link animate-in" style="--stagger:${index}" href="${escapeLocalHtml(href)}" target="_blank" rel="noopener noreferrer">
     <div class="news-thumb-wrap"><img class="news-thumb" src="${image}" alt="" loading="lazy" onerror="this.src='https://images.unsplash.com/photo-1518837695005-2083093ee35b?auto=format&fit=crop&w=360&q=70'"></div>
-    <div class="news-item-content"><h3>${headline}</h3>
+    <div class="news-item-content"><h3>${headline} <span class="news-open-badge" aria-hidden="true">↗</span></h3>
       <div class="news-meta"><span class="news-type">${escapeLocalHtml(item.type)}</span><span class="meta-dot"></span><span class="news-source">${escapeLocalHtml(item.source)}</span><span class="meta-dot"></span><span>${escapeLocalHtml(item.time)}</span></div>
     </div>
-  </article>`;
+  </a>`;
 }
 
 function mountHeroCyclone() {

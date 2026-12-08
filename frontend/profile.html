@@ -23,75 +23,65 @@
     <aside id="app-sidebar"></aside>
     <main class="main-content profile-content">
       <div class="page-heading">
-        <div><p class="eyebrow">YOUR ACCOUNT</p><h1>Profile & Contacts</h1><p class="subheading">Add only the information you want to keep available for preparedness.</p></div>
-        <span class="simulated-badge"><span></span> Live API Data</span>
+        <div><p class="eyebrow">GOOGLE ACCOUNT &amp; PREFERENCES</p><h1>Profile</h1><p class="subheading">Signed in via Google Sign-In. No sensitive personal or medical data is collected.</p></div>
+        <span class="simulated-badge"><span></span> Google API Session</span>
       </div>
-      <form id="profile-form" novalidate>
+      <div id="profile-form">
         <section class="profile-header card">
           <div class="avatar-large" id="profile-avatar"><i data-lucide="user-round"></i></div>
-          <div class="profile-identity"><h2 id="profile-name-display">Name required</h2><input id="profile-name-input" name="name" autocomplete="name" placeholder="Your name" hidden><p id="profile-email-display">Email required</p></div>
+          <div class="profile-identity">
+            <h2 id="profile-name-display">Guest</h2>
+            <p id="profile-email-display">Sign in with Google on the Login screen to display your Google account.</p>
+          </div>
           <div class="profile-header-actions">
-            <button type="button" id="edit-profile-button" class="button button-outline"><i data-lucide="pencil"></i> Edit Profile</button>
+            <a href="login.html" id="google-reauth-link" class="button button-outline" hidden><i data-lucide="log-in"></i> Sign in with Google</a>
             <button type="button" id="signout-button" class="button button-white signout-button"><i data-lucide="log-out"></i> Sign out</button>
           </div>
         </section>
 
         <section class="card profile-section">
-          <div class="section-title"><div><p class="eyebrow">HOW TO REACH YOU</p><h2>Contact Information</h2></div><i class="section-symbol" data-lucide="contact-round"></i></div>
+          <div class="section-title"><div><p class="eyebrow">GOOGLE ACCOUNT DETAILS</p><h2>Identity &amp; Monitoring Region</h2></div><i class="section-symbol" data-lucide="shield-check"></i></div>
           <div class="profile-field-list">
-            <div class="profile-field" data-field="phone">
-              <div class="field-icon"><i data-lucide="phone"></i></div><div class="field-body"><span class="field-label">Phone Number</span><span class="field-value" id="phone-display">Required</span><input id="phone-input" name="phone" type="tel" autocomplete="tel" placeholder="Add a phone number" hidden></div>
-              <button type="button" class="text-button edit-field" data-edit="phone">Edit</button>
+            <div class="profile-field">
+              <div class="field-icon"><i data-lucide="user"></i></div>
+              <div class="field-body"><span class="field-label">Google Name</span><span class="field-value" id="google-name-value">Guest</span></div>
             </div>
-            <div class="profile-field" data-field="email">
-              <div class="field-icon"><i data-lucide="mail"></i></div><div class="field-body"><span class="field-label">Email Address</span><span class="field-value" id="email-display">Required</span><input id="email-input" name="email" type="email" autocomplete="email" placeholder="Add an email address" hidden></div>
-              <button type="button" class="text-button edit-field" data-edit="email">Edit</button>
+            <div class="profile-field">
+              <div class="field-icon"><i data-lucide="mail"></i></div>
+              <div class="field-body"><span class="field-label">Google Email</span><span class="field-value" id="google-email-value">Not signed in with Google</span></div>
             </div>
             <div class="location-field">
               <div class="field-icon"><i data-lucide="map-pin"></i></div>
-              <div class="location-info"><span class="field-label">Location</span><strong id="location-display"></strong><small id="location-coordinates" class="location-coordinates"></small></div>
+              <div class="location-info"><span class="field-label">Monitoring Location (Local Device Only)</span><strong id="location-display">New Delhi, Delhi</strong><small id="location-coordinates" class="location-coordinates"></small></div>
               <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;"><button type="button" id="detect-location-button" class="text-button"><i data-lucide="crosshair"></i> Use Current Location</button><button type="button" id="change-location-button" class="text-button">Change Location</button></div>
-              <div id="location-preview" class="location-preview" aria-label="Map preview of saved location"></div>
-              <label class="sr-only" for="location-input">Saved location</label><input id="location-input" name="location" class="location-input" list="location-options" autocomplete="off" placeholder="Search any place in India" hidden>
-              <datalist id="location-options"><option value="Lucknow, Uttar Pradesh"><option value="Agra, Uttar Pradesh"><option value="New Delhi, Delhi"><option value="Mumbai, Maharashtra"><option value="Kolkata, West Bengal"><option value="Chennai, Tamil Nadu"><option value="Bengaluru, Karnataka"><option value="Guwahati, Assam"></datalist>
+              <div id="location-preview" class="location-preview" aria-label="Map preview of monitoring location"></div>
+              <label class="sr-only" for="location-input">Monitoring location</label><input id="location-input" name="location" class="location-input" list="location-options" autocomplete="off" placeholder="Search any place in India" hidden>
+              <datalist id="location-options"><option value="New Delhi, Delhi"><option value="Mumbai, Maharashtra"><option value="Bengaluru, Karnataka"><option value="Chennai, Tamil Nadu"><option value="Kolkata, West Bengal"><option value="Lucknow, Uttar Pradesh"><option value="Guwahati, Assam"><option value="Raichur, Karnataka"></datalist>
             </div>
           </div>
-          <p id="contact-error" class="field-error" role="alert" hidden></p>
+          <p id="profile-form-error" class="field-error" role="alert" hidden></p>
           <div class="contact-form-wrap">
-            <button type="button" class="subtle-toggle" id="contact-form-toggle"><i data-lucide="message-square-text"></i> Send a message <i data-lucide="chevron-down"></i></button>
+            <button type="button" class="subtle-toggle" id="contact-form-toggle"><i data-lucide="message-square-text"></i> Send feedback / message <i data-lucide="chevron-down"></i></button>
             <div id="contact-form-fields" class="contact-form-fields" hidden>
-              <label for="contact-message">Your message</label><textarea id="contact-message" rows="3" maxlength="500" required placeholder="How can we help?"></textarea>
+              <label for="contact-message">Your feedback</label><textarea id="contact-message" rows="3" maxlength="500" required placeholder="Share feedback or report an issue"></textarea>
               <button type="button" id="send-message-button" class="button button-primary">Send message</button>
             </div>
           </div>
         </section>
 
         <section class="card profile-section">
-          <div class="section-title"><div><p class="eyebrow">CLOUD EMERGENCY VAULT</p><h2>Emergency Information</h2></div><i class="section-symbol" data-lucide="cloud"></i></div>
-          <div class="emergency-row"><div class="field-icon icon-violet"><i data-lucide="users-round"></i></div><div class="field-body"><span class="field-label">Family Contacts</span><div id="family-list" class="family-list"></div></div><button type="button" id="manage-family-button" class="text-button">Add / Edit</button></div>
-          <div class="emergency-row"><div class="field-icon icon-red"><i data-lucide="phone-call"></i></div><div class="field-body"><span class="field-label">Emergency Contacts</span><strong id="emergency-contact-display"></strong><input id="emergency-contact-input" name="emergencyContact" hidden></div><button type="button" id="edit-emergency-button" class="text-button">Edit</button></div>
-          <div class="emergency-row"><div class="field-icon icon-red"><i data-lucide="droplet"></i></div><div class="field-body"><span class="field-label">Blood Group</span><strong id="blood-group-display"></strong><select id="blood-group-input" name="bloodGroup" hidden><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option><option>O+</option><option>O-</option><option>Unknown</option></select></div><button type="button" id="edit-blood-button" class="text-button">Edit</button></div>
-          <div class="emergency-row other-info-row"><div class="field-icon"><i data-lucide="file-text"></i></div><div class="field-body"><label class="field-label" for="other-info-input">Other information</label><span id="other-info-display" class="field-value"></span><input id="other-info-input" name="otherInfo" hidden></div><button type="button" id="edit-other-button" class="text-button">Edit</button></div>
+          <div class="section-title"><div><p class="eyebrow">APP SETTINGS</p><h2>Preferences</h2></div><i class="section-symbol" data-lucide="sliders-horizontal"></i></div>
           <div class="preference-block">
-            <div><p class="field-label">Alert preferences</p><p class="muted-copy">Choose how you’d like to receive emergency notifications.</p></div>
+            <div><p class="field-label">Display &amp; Alert Preferences</p><p class="muted-copy">Stored on your device only for theme and browser alerts.</p></div>
             <div class="toggle-list">
-              <label class="toggle-option"><span><i data-lucide="bell"></i> Notifications</span><input type="checkbox" name="appAlerts"><span class="toggle-switch"></span></label>
+              <label class="toggle-option"><span><i data-lucide="bell"></i> Notifications</span><input type="checkbox" id="app-alerts-pref" name="appAlerts" checked><span class="toggle-switch"></span></label>
               <label class="toggle-option"><span><i data-lucide="moon"></i> Dark mode</span><input type="checkbox" id="dark-mode-pref" name="darkModePref"><span class="toggle-switch"></span></label>
             </div>
           </div>
-          <div class="profile-actions"><p id="profile-form-error" class="field-error" role="alert" hidden></p><button id="save-profile-button" class="button button-primary" type="submit" hidden><i data-lucide="save"></i> Save changes</button></div>
         </section>
-      </form>
+      </div>
     </main>
   </div>
-  <dialog id="family-dialog" class="family-dialog">
-    <form method="dialog" id="family-dialog-form">
-      <div class="dialog-heading"><div><p class="eyebrow">EMERGENCY CONTACTS</p><h2>Family Contacts</h2></div><button class="icon-button" value="cancel" aria-label="Close"><i data-lucide="x"></i></button></div>
-      <div id="family-contact-fields"></div>
-      <button type="button" id="add-family-contact" class="text-button add-family"><i data-lucide="plus"></i> Add contact</button>
-      <div class="dialog-actions"><button class="button button-outline" value="cancel">Cancel</button><button type="button" id="save-family-button" class="button button-primary">Save contacts</button></div>
-    </form>
-  </dialog>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 </body>
 </html>

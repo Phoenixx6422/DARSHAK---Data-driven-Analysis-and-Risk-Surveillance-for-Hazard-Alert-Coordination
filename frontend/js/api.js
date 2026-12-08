@@ -368,7 +368,6 @@ function clearSession() {
 }
 
 function getSavedLocation() {
-  if (!USE_MOCK) return null;
   if (typeof localStorage === "undefined") return null;
   try {
     const saved = JSON.parse(localStorage.getItem("darshak.location"));

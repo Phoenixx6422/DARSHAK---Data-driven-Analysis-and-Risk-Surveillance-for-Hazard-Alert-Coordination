@@ -389,6 +389,8 @@ class RealtimeDataService:
                     source_elem = item.find("source")
                     source = source_elem.text if source_elem is not None else "IMD Weather Desk"
                     pub_date = item.find("pubDate").text if item.find("pubDate") is not None else "Just now"
+                    link_elem = item.find("link")
+                    raw_link = (link_elem.text or "").strip() if link_elem is not None else ""
 
                     title_lower = title.lower()
                     if "cyclone" in title_lower or "storm" in title_lower or "wind" in title_lower:
@@ -408,6 +410,7 @@ class RealtimeDataService:
                         img = "https://images.unsplash.com/photo-1433863448220-78aaa064ff47?auto=format&fit=crop&w=360&q=80"
 
                     clean_headline = title.split(" - ")[0]
+                    article_url = raw_link if raw_link.startswith(("http://", "https://")) else f"https://news.google.com/search?q={clean_headline.replace(' ', '+')}&hl=en-IN&gl=IN"
                     parsed_news.append({
                         "id": idx,
                         "type": cat,
@@ -415,6 +418,8 @@ class RealtimeDataService:
                         "source": source,
                         "time": pub_date.split(" +")[0] if " +" in pub_date else pub_date,
                         "image": img,
+                        "url": article_url,
+                        "link": article_url,
                         "summary": clean_headline
                     })
                     idx += 1

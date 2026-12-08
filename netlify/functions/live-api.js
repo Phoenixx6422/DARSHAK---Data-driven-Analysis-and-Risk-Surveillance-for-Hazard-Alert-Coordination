@@ -528,6 +528,10 @@ async function fetchLiveNews() {
         image = "https://images.unsplash.com/photo-1511497584788-876760111969?auto=format&fit=crop&w=360&q=80";
       }
       const cleanHeadline = rawTitle.split(" - ")[0];
+      const rawLink = extractTag(itemXml, "link").trim();
+      const articleUrl = /^https?:\/\//i.test(rawLink)
+        ? rawLink
+        : `https://news.google.com/search?q=${encodeURIComponent(cleanHeadline)}&hl=en-IN&gl=IN`;
       return {
         id: index + 1,
         type,
@@ -535,6 +539,8 @@ async function fetchLiveNews() {
         source,
         time: pubDate.includes(" +") ? pubDate.split(" +")[0] : pubDate,
         image,
+        url: articleUrl,
+        link: articleUrl,
         summary: cleanHeadline
       };
     });
