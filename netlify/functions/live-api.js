@@ -1169,6 +1169,109 @@ async function searchIndianLocation(q) {
   return null;
 }
 
+function computeSimulationTrajectory(simInput, combinedScore, dominant, hazardScores) {
+  const lat0 = Number(simInput.latitude ?? 16.216);
+  const lng0 = Number(simInput.longitude ?? 77.3566);
+  const wind = Number(simInput.wind_speed_kmh || 0);
+  const pres = Number(simInput.pressure_hpa || 1008);
+  const rain = Number(simInput.rainfall_24h_mm || 0);
+  const gauge = Number(simInput.river_gauge_above_danger_m || 0);
+  const temp = Number(simInput.temperature_c || 30);
+  const targetName = simInput.location_name || "Target Area";
+
+  if (dominant === "cyclone" || (hazardScores.cyclone_risk || 0) >= 40) {
+    // North Indian Ocean Coriolis steering toward WNW/NNW coast & inland dissipation
+    const onEastCoast = lng0 >= 78.5;
+    const dLat = 0.95;
+    const dLng = onEastCoast ? -1.15 : 0.75;
+    const wps = [
+      { step: "T+0h", lat: +(lat0 - dLat * 1.4).toFixed(3), lng: +(lng0 - dLng * 1.4).toFixed(3), label: "Offshore Formation", detail: `${Math.round(wind * 0.78)} km/h · ${Math.round(pres + 8)} hPa` },
+      { step: "T+12h", lat: +(lat0 - dLat * 0.7).toFixed(3), lng: +(lng0 - dLng * 0.7).toFixed(3), label: "Intensifying Vortex", detail: `${Math.round(wind * 0.9)} km/h · ${Math.round(pres + 3)} hPa` },
+      { step: "T+24h", lat: +lat0.toFixed(3), lng: +lng0.toFixed(3), label: `Peak Impact · ${targetName}`, detail: `${Math.round(wind)} km/h · ${Math.round(pres)} hPa` },
+      { step: "T+36h", lat: +(lat0 + dLat * 0.85).toFixed(3), lng: +(lng0 + dLng * 0.85).toFixed(3), label: "Inland Squall Track", detail: `${Math.round(wind * 0.65)} km/h · Heavy Rain` },
+      { step: "T+48h", lat: +(lat0 + dLat * 1.55).toFixed(3), lng: +(lng0 + dLng * 1.55).toFixed(3), label: "Remnant Low", detail: `${Math.round(wind * 0.4)} km/h · Weakening` }
+    ];
+    return {
+      hazard: "cyclone",
+      color: "#ff3b5c",
+      model_basis: "Engine Coriolis Steering & Wind-Shear Track (48h)",
+      direction: onEastCoast ? "WNW/NNW Landfall Track" : "NNE/NE Coastal Recurved Track",
+      cone_radius_km: Math.round(70 + wind * 0.65),
+      summary: `48h forecast storm track passes directly over ${targetName} at ${Math.round(wind)} km/h before weakening inland.`,
+      waypoints: wps
+    };
+  }
+
+  if (dominant === "flood" || (hazardScores.flood_risk || 0) >= 35) {
+    // Downstream river basin runoff toward Bay of Bengal / Arabian Sea drainage gradient
+    const eastFlow = lng0 >= 76.5;
+    const dLng = eastFlow ? 0.95 : -0.75;
+    const dLat = -0.32;
+    const wps = [
+      { step: "T+0h", lat: +(lat0 - dLat * 0.6).toFixed(3), lng: +(lng0 - dLng * 0.6).toFixed(3), label: "Upstream Catchment", detail: `${Math.round(rain)} mm rain inflow` },
+      { step: "T+6h", lat: +lat0.toFixed(3), lng: +lng0.toFixed(3), label: `Primary Gauge · ${targetName}`, detail: `+${gauge.toFixed(1)} m vs Danger` },
+      { step: "T+18h", lat: +(lat0 + dLat * 0.8).toFixed(3), lng: +(lng0 + dLng * 0.8).toFixed(3), label: "Downstream Floodplain", detail: "Peak Crest Arrival" },
+      { step: "T+36h", lat: +(lat0 + dLat * 1.5).toFixed(3), lng: +(lng0 + dLng * 1.5).toFixed(3), label: "Estuary / Delta Outflow", detail: "Recession Monitoring" }
+    ];
+    return {
+      hazard: "flood",
+      color: "#38bdf8",
+      model_basis: "Engine Hydrological Crest & Basin Runoff Routing (36h)",
+      direction: eastFlow ? "Downstream East/SE Basin Corridor" : "Downstream West Coastal Drainage",
+      cone_radius_km: Math.round(45 + rain * 0.25),
+      summary: `Flood wave propagates downstream along the ${targetName} basin corridor over 36h (${Math.round(rain)} mm rainfall, ${gauge >= 0 ? "+" : ""}${gauge.toFixed(1)} m stage).`,
+      waypoints: wps
+    };
+  }
+
+  if (dominant === "landslide" || (hazardScores.landslide_risk || 0) >= 30) {
+    const wps = [
+      { step: "T+0h", lat: +(lat0 + 0.25).toFixed(3), lng: +(lng0 + 0.15).toFixed(3), label: "Upper Ridge Saturation", detail: `${Math.round(rain)} mm trigger` },
+      { step: "T+2h", lat: +lat0.toFixed(3), lng: +lng0.toFixed(3), label: `Slope Failure Zone · ${targetName}`, detail: "High Pore Pressure" },
+      { step: "T+6h", lat: +(lat0 - 0.28).toFixed(3), lng: +(lng0 - 0.18).toFixed(3), label: "Valley Debris Runout", detail: "Road / Stream Blockage Risk" }
+    ];
+    return {
+      hazard: "landslide",
+      color: "#f97316",
+      model_basis: "Engine Terrain Gradient & Debris-Flow Runout Path (6h)",
+      direction: "Downslope Valley Drainage Channel",
+      cone_radius_km: 35,
+      summary: `Saturated hillslopes near ${targetName} show potential debris-flow runout down adjacent valley roads.`,
+      waypoints: wps
+    };
+  }
+
+  if (dominant === "heatwave" || temp >= 38) {
+    const wps = [
+      { step: "Day 1", lat: +lat0.toFixed(3), lng: +lng0.toFixed(3), label: `Thermal Core · ${targetName}`, detail: `${Math.round(temp)}°C Peak` },
+      { step: "Day 2", lat: +(lat0 + 0.45).toFixed(3), lng: +(lng0 + 0.65).toFixed(3), label: "Eastward Plume Advection", detail: `${Math.round(temp - 1)}°C Sustained` },
+      { step: "Day 3", lat: +(lat0 + 0.75).toFixed(3), lng: +(lng0 + 1.25).toFixed(3), label: "Plains Expansion Zone", detail: `${Math.round(temp - 2)}°C Advisory` }
+    ];
+    return {
+      hazard: "heatwave",
+      color: "#ef4444",
+      model_basis: "Engine Thermal Plume Advection Trajectory (72h)",
+      direction: "ENE Warm Air-Mass Drift",
+      cone_radius_km: 120,
+      summary: `Extreme heat core around ${targetName} (${Math.round(temp)}°C) expands eastward over adjacent interior plains.`,
+      waypoints: wps
+    };
+  }
+
+  return {
+    hazard: dominant,
+    color: "#22c55e",
+    model_basis: "Engine Baseline Meteorological Drift (24h)",
+    direction: "Stable Regional Circulation",
+    cone_radius_km: 30,
+    summary: `Conditions around ${targetName} remain stable along normal atmospheric drift (${Math.round(combinedScore)}% combined risk).`,
+    waypoints: [
+      { step: "T+0h", lat: +lat0.toFixed(3), lng: +lng0.toFixed(3), label: targetName, detail: "Normal Baseline" },
+      { step: "T+24h", lat: +(lat0 + 0.25).toFixed(3), lng: +(lng0 + 0.35).toFixed(3), label: "Downwind Monitor", detail: "Safe Threshold" }
+    ]
+  };
+}
+
 function runSimulation(simInput) {
   const rain = Number(simInput.rainfall_24h_mm || 0);
   const wind = Number(simInput.wind_speed_kmh || 0);
@@ -1218,6 +1321,12 @@ function runSimulation(simInput) {
       "Inspect high-water barriers and storm drainage",
       "Follow local disaster management authority advisories"
     ],
+    expected_path: computeSimulationTrajectory(simInput, combined, dominant, {
+      cyclone_risk: cycloneRisk,
+      flood_risk: floodRisk,
+      heatwave_risk: heatwaveRisk,
+      landslide_risk: landslideRisk
+    }),
     automated_notification_triggered: level === "High" || level === "Critical",
     authority_approval_required: false
   };

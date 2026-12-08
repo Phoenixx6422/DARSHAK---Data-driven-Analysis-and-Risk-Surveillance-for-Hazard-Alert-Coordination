@@ -19,7 +19,12 @@ const USE_MOCK = (function () {
 const BASE_URL = (function () {
   if (typeof window !== "undefined" && window.DARSHAK_API_BASE_URL) return window.DARSHAK_API_BASE_URL;
   if (typeof window !== "undefined" && window.AEGIS_API_BASE_URL) return window.AEGIS_API_BASE_URL;
-  if (typeof window !== "undefined" && !USE_MOCK) return window.location.origin;
+  if (typeof window !== "undefined" && !USE_MOCK) {
+    if (window.location.pathname && window.location.pathname.startsWith("/ui")) {
+      return window.location.origin;
+    }
+    return `${window.location.origin}/.netlify/functions/live-api`;
+  }
   return "";
 })();
 
@@ -351,11 +356,13 @@ function clearSession() {
     try {
       localStorage.removeItem("darshak.session");
       localStorage.removeItem("darshak.profile.details");
+      localStorage.removeItem("darshak.location");
     } catch (_) {}
   }
 }
 
 function getSavedLocation() {
+  if (!USE_MOCK) return null;
   if (typeof localStorage === "undefined") return null;
   try {
     const saved = JSON.parse(localStorage.getItem("darshak.location"));
@@ -627,7 +634,10 @@ async function getProfile() {
   if (!USE_MOCK) {
     // Clear any legacy local browser profile details so sensitive fields reside only in cloud
     if (typeof localStorage !== "undefined") {
-      try { localStorage.removeItem("darshak.profile.details"); } catch (_) {}
+      try {
+        localStorage.removeItem("darshak.profile.details");
+        localStorage.removeItem("darshak.location");
+      } catch (_) {}
     }
     if (typeof sessionStorage !== "undefined") {
       try { sessionStorage.removeItem("darshak.profile.details"); } catch (_) {}
@@ -688,12 +698,8 @@ async function saveProfile(data) {
     if (typeof sessionStorage !== "undefined") {
       try { sessionStorage.removeItem("darshak.profile.details"); } catch (_) {}
     }
-    if (typeof localStorage !== "undefined" && saved && saved.location && Number.isFinite(Number(saved.lat)) && Number.isFinite(Number(saved.lng))) {
-      localStorage.setItem("darshak.location", JSON.stringify({
-        name: saved.location,
-        lat: saved.lat,
-        lng: saved.lng
-      }));
+    if (typeof localStorage !== "undefined") {
+      try { localStorage.removeItem("darshak.location"); } catch (_) {}
     }
     return saved;
   }
@@ -789,6 +795,63 @@ async function getSimulationPresets() {
   };
 }
 
+function buildMockSimulationTrajectory(simInput, combined, dominant, hazardScores) {
+  const lat0 = Number(simInput.latitude ?? 16.216);
+  const lng0 = Number(simInput.longitude ?? 77.3566);
+  const wind = Number(simInput.wind_speed_kmh || 0);
+  const pres = Number(simInput.pressure_hpa || 1008);
+  const rain = Number(simInput.rainfall_24h_mm || 0);
+  const gauge = Number(simInput.river_gauge_above_danger_m || 0);
+  const targetName = simInput.location_name || "Target Area";
+  if (dominant === "cyclone" || (hazardScores.cyclone_risk || 0) >= 40) {
+    const dLng = lng0 >= 78.5 ? -1.15 : 0.75;
+    return {
+      hazard: "cyclone",
+      color: "#ff3b5c",
+      model_basis: "Engine Coriolis Steering & Wind-Shear Track (48h)",
+      direction: lng0 >= 78.5 ? "WNW/NNW Landfall Track" : "NNE/NE Coastal Track",
+      cone_radius_km: Math.round(70 + wind * 0.65),
+      summary: `48h forecast storm track passes over ${targetName} at ${Math.round(wind)} km/h.`,
+      waypoints: [
+        { step: "T+0h", lat: +(lat0 - 1.3).toFixed(3), lng: +(lng0 - dLng * 1.4).toFixed(3), label: "Offshore Formation", detail: `${Math.round(wind * 0.78)} km/h` },
+        { step: "T+12h", lat: +(lat0 - 0.65).toFixed(3), lng: +(lng0 - dLng * 0.7).toFixed(3), label: "Intensifying Vortex", detail: `${Math.round(wind * 0.9)} km/h` },
+        { step: "T+24h", lat: +lat0.toFixed(3), lng: +lng0.toFixed(3), label: `Peak Impact · ${targetName}`, detail: `${Math.round(wind)} km/h · ${Math.round(pres)} hPa` },
+        { step: "T+36h", lat: +(lat0 + 0.85).toFixed(3), lng: +(lng0 + dLng * 0.85).toFixed(3), label: "Inland Squall Track", detail: `${Math.round(wind * 0.65)} km/h` },
+        { step: "T+48h", lat: +(lat0 + 1.5).toFixed(3), lng: +(lng0 + dLng * 1.5).toFixed(3), label: "Remnant Low", detail: `${Math.round(wind * 0.4)} km/h` }
+      ]
+    };
+  }
+  if (dominant === "flood" || (hazardScores.flood_risk || 0) >= 35) {
+    const dLng = lng0 >= 76.5 ? 0.95 : -0.75;
+    return {
+      hazard: "flood",
+      color: "#38bdf8",
+      model_basis: "Engine Hydrological Crest & Basin Runoff Routing (36h)",
+      direction: lng0 >= 76.5 ? "Downstream East/SE Basin" : "Downstream West Coast",
+      cone_radius_km: Math.round(45 + rain * 0.25),
+      summary: `Flood wave routes downstream along ${targetName} (${Math.round(rain)} mm rain, ${gauge >= 0 ? "+" : ""}${gauge.toFixed(1)} m).`,
+      waypoints: [
+        { step: "T+0h", lat: +(lat0 + 0.2).toFixed(3), lng: +(lng0 - dLng * 0.6).toFixed(3), label: "Upstream Catchment", detail: `${Math.round(rain)} mm inflow` },
+        { step: "T+6h", lat: +lat0.toFixed(3), lng: +lng0.toFixed(3), label: `Primary Gauge · ${targetName}`, detail: `${gauge >= 0 ? "+" : ""}${gauge.toFixed(1)} m stage` },
+        { step: "T+18h", lat: +(lat0 - 0.25).toFixed(3), lng: +(lng0 + dLng * 0.8).toFixed(3), label: "Downstream Floodplain", detail: "Peak Crest Arrival" },
+        { step: "T+36h", lat: +(lat0 - 0.48).toFixed(3), lng: +(lng0 + dLng * 1.5).toFixed(3), label: "Delta Outflow", detail: "Recession Watch" }
+      ]
+    };
+  }
+  return {
+    hazard: dominant,
+    color: dominant === "landslide" ? "#f97316" : (dominant === "heatwave" ? "#ef4444" : "#22c55e"),
+    model_basis: "Engine Hazard Propagation Trajectory (24h)",
+    direction: "Regional Corridor",
+    cone_radius_km: 40,
+    summary: `Projected ${dominant} zone centered on ${targetName} (${Math.round(combined)}% risk).`,
+    waypoints: [
+      { step: "T+0h", lat: +lat0.toFixed(3), lng: +lng0.toFixed(3), label: targetName, detail: "Primary Corridor" },
+      { step: "T+24h", lat: +(lat0 + 0.35).toFixed(3), lng: +(lng0 + 0.45).toFixed(3), label: "Downstream Expansion", detail: "Watch Perimeter" }
+    ]
+  };
+}
+
 async function runDisasterSimulation(simInput) {
   if (!USE_MOCK) {
     return requestApi("/api/v1/simulation/simulate", {
@@ -830,7 +893,13 @@ async function runDisasterSimulation(simInput) {
       "Inspect high-water barriers and storm drainage",
       "Follow local disaster management authority advisories"
     ],
-    automated_notification_triggered: level === "High" || level === "Critical",
+    expected_path: buildMockSimulationTrajectory(simInput, combined, dominant, {
+      cyclone_risk: cycloneRisk,
+      flood_risk: floodRisk,
+      heatwave_risk: heatwaveRisk,
+      landslide_risk: landslideRisk
+    }),
+        automated_notification_triggered: level === "High" || level === "Critical",
     authority_approval_required: false
   };
 }

@@ -1561,3 +1561,13 @@ html[data-theme="dark"] #sim-result-container div[style*="background: #ffffff"] 
 }
 
 .mini-map-slot .mini-map { cursor: pointer; }
+html[data-theme="dark"] #sim-trajectory-box {
+  background: #0f172a !important;
+  border-color: rgba(148, 163, 184, 0.28) !important;
+  color: #e2e8f0 !important;
+}
+html[data-theme="dark"] #sim-traj-summary,
+html[data-theme="dark"] #sim-traj-meta,
+html[data-theme="dark"] #sim-traj-steps {
+  color: #cbd5e1 !important;
+}

@@ -489,6 +489,16 @@ function setupSimulationWizard() {
       showToast("Simulated disaster scenario active! Click 'Go Back to Real-Time Data' to restore live feeds.");
     });
   }
+  const viewPathBtn = document.getElementById("sim-view-map-path-btn");
+  if (viewPathBtn) {
+    viewPathBtn.addEventListener("click", () => {
+      if (!lastSimulationResult) return;
+      if (typeof setActiveSimulation === "function") setActiveSimulation(lastSimulationResult);
+      const trajHazard = (lastSimulationResult.expected_path && lastSimulationResult.expected_path.hazard) || lastSimulationResult.dominant_hazard;
+      const targetLayer = trajHazard === "cyclone" ? "Cyclone" : (trajHazard === "flood" ? "Flood" : (trajHazard === "landslide" ? "Landslide" : "Risk Zones"));
+      window.location.href = `map.html?layer=${encodeURIComponent(targetLayer)}`;
+    });
+  }
 }
 
 function applyPresetValues(presetType) {
@@ -578,6 +588,22 @@ function displaySimulationResult(result) {
   document.getElementById("sim-result-urgency").textContent = result.evacuation_urgency;
   document.getElementById("sim-result-advisory").textContent = result.advisory;
 
+  const trajBox = document.getElementById("sim-trajectory-box");
+  const traj = result.expected_path;
+  if (trajBox && traj && Array.isArray(traj.waypoints) && traj.waypoints.length) {
+    trajBox.style.display = "block";
+    document.getElementById("sim-traj-title").textContent = `Expected Path (${String(traj.hazard || result.dominant_hazard).toUpperCase()}): ${traj.direction || ""}`;
+    document.getElementById("sim-traj-meta").textContent = `${traj.model_basis || "Engine Forecast"} · Corridor ~${traj.cone_radius_km || 50} km`;
+    document.getElementById("sim-traj-summary").textContent = traj.summary || "";
+    document.getElementById("sim-traj-steps").innerHTML = traj.waypoints.map(wp => `
+      <div style="padding: 5px 9px; border-radius: 7px; border: 1px solid rgba(56,189,248,0.45); background: rgba(14,165,233,0.08); font-size: 0.77rem;">
+        <strong style="color:${escapeLocalHtml(traj.color || "#0284c7")};">${escapeLocalHtml(wp.step)}</strong> ? ${escapeLocalHtml(wp.label)} <span style="opacity:0.85;">(${escapeLocalHtml(wp.detail)})</span>
+      </div>
+    `).join("");
+  } else if (trajBox) {
+    trajBox.style.display = "none";
+  }
+
   const alertPill = document.getElementById("sim-alert-pill");
   const alertText = document.getElementById("sim-alert-text");
   if (result.automated_notification_triggered) {
@@ -625,6 +651,9 @@ function applySimulationToDashboard(result) {
       lat: result.location.latitude,
       lng: result.location.longitude
     });
+    if (typeof miniMapApi.setSimulatedPath === "function") {
+      miniMapApi.setSimulatedPath(result.expected_path);
+    }
   }
 
   const statusEl = document.getElementById("location-eval-status");
@@ -842,7 +871,28 @@ function initializeMiniMap(initialProfile) {
     openFullMapPage(ev);
   });
 
-  return { setUserLocation, invalidateAndFit, zoomOutToIndia, map };
+  let simPathGroup = null;
+  function setSimulatedPath(traj) {
+    if (simPathGroup && map.hasLayer && map.hasLayer(simPathGroup)) {
+      map.removeLayer(simPathGroup);
+    }
+    if (!traj || !Array.isArray(traj.waypoints) || traj.waypoints.length < 2 || !L.polyline) return;
+    simPathGroup = L.layerGroup().addTo(map);
+    const coords = traj.waypoints.map(w => [w.lat, w.lng]);
+    L.polyline(coords, {
+      color: traj.color || "#38bdf8",
+      weight: 3,
+      opacity: 0.95,
+      dashArray: "7 6"
+    }).addTo(simPathGroup);
+    traj.waypoints.forEach(w => {
+      L.circleMarker([w.lat, w.lng], {
+        radius: 4.5, color: "#fff", weight: 1.5, fillColor: traj.color || "#38bdf8", fillOpacity: 0.95
+      }).addTo(simPathGroup);
+    });
+  }
+
+  return { setUserLocation, setSimulatedPath, invalidateAndFit, zoomOutToIndia, map };
 }
 
 function initializeHeroMapIntro(mapApi, initialLoc) {

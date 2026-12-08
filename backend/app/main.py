@@ -294,6 +294,99 @@ SIMULATION_PRESETS = [
 def get_simulation_presets():
     return {"presets": SIMULATION_PRESETS}
 
+def _compute_simulation_trajectory(sim, combined_score: float, dominant: str, hazard_scores: dict):
+    lat0 = float(sim.latitude)
+    lng0 = float(sim.longitude)
+    wind = float(sim.wind_speed_kmh)
+    pres = float(sim.pressure_hpa)
+    rain = float(sim.rainfall_24h_mm)
+    gauge = float(sim.river_gauge_above_danger_m)
+    temp = float(sim.temperature_c)
+    target_name = sim.location_name or "Target Area"
+
+    if dominant == "cyclone" or hazard_scores.get("cyclone_risk", 0) >= 40:
+        on_east_coast = lng0 >= 78.5
+        d_lat = 0.95
+        d_lng = -1.15 if on_east_coast else 0.75
+        return {
+            "hazard": "cyclone",
+            "color": "#ff3b5c",
+            "model_basis": "Engine Coriolis Steering & Wind-Shear Track (48h)",
+            "direction": "WNW/NNW Landfall Track" if on_east_coast else "NNE/NE Coastal Recurved Track",
+            "cone_radius_km": round(70 + wind * 0.65),
+            "summary": f"48h forecast storm track passes over {target_name} at {round(wind)} km/h before weakening inland.",
+            "waypoints": [
+                {"step": "T+0h", "lat": round(lat0 - d_lat * 1.4, 3), "lng": round(lng0 - d_lng * 1.4, 3), "label": "Offshore Formation", "detail": f"{round(wind * 0.78)} km/h · {round(pres + 8)} hPa"},
+                {"step": "T+12h", "lat": round(lat0 - d_lat * 0.7, 3), "lng": round(lng0 - d_lng * 0.7, 3), "label": "Intensifying Vortex", "detail": f"{round(wind * 0.9)} km/h · {round(pres + 3)} hPa"},
+                {"step": "T+24h", "lat": round(lat0, 3), "lng": round(lng0, 3), "label": f"Peak Impact · {target_name}", "detail": f"{round(wind)} km/h · {round(pres)} hPa"},
+                {"step": "T+36h", "lat": round(lat0 + d_lat * 0.85, 3), "lng": round(lng0 + d_lng * 0.85, 3), "label": "Inland Squall Track", "detail": f"{round(wind * 0.65)} km/h · Heavy Rain"},
+                {"step": "T+48h", "lat": round(lat0 + d_lat * 1.55, 3), "lng": round(lng0 + d_lng * 1.55, 3), "label": "Remnant Low", "detail": f"{round(wind * 0.4)} km/h · Weakening"},
+            ],
+        }
+
+    if dominant == "flood" or hazard_scores.get("flood_risk", 0) >= 35:
+        east_flow = lng0 >= 76.5
+        d_lng = 0.95 if east_flow else -0.75
+        d_lat = -0.32
+        return {
+            "hazard": "flood",
+            "color": "#38bdf8",
+            "model_basis": "Engine Hydrological Crest & Basin Runoff Routing (36h)",
+            "direction": "Downstream East/SE Basin Corridor" if east_flow else "Downstream West Coastal Drainage",
+            "cone_radius_km": round(45 + rain * 0.25),
+            "summary": f"Flood wave propagates downstream along the {target_name} basin over 36h ({round(rain)} mm rain, {gauge:+.1f} m stage).",
+            "waypoints": [
+                {"step": "T+0h", "lat": round(lat0 - d_lat * 0.6, 3), "lng": round(lng0 - d_lng * 0.6, 3), "label": "Upstream Catchment", "detail": f"{round(rain)} mm rain inflow"},
+                {"step": "T+6h", "lat": round(lat0, 3), "lng": round(lng0, 3), "label": f"Primary Gauge · {target_name}", "detail": f"{gauge:+.1f} m vs Danger"},
+                {"step": "T+18h", "lat": round(lat0 + d_lat * 0.8, 3), "lng": round(lng0 + d_lng * 0.8, 3), "label": "Downstream Floodplain", "detail": "Peak Crest Arrival"},
+                {"step": "T+36h", "lat": round(lat0 + d_lat * 1.5, 3), "lng": round(lng0 + d_lng * 1.5, 3), "label": "Estuary / Delta Outflow", "detail": "Recession Monitoring"},
+            ],
+        }
+
+    if dominant == "landslide" or hazard_scores.get("landslide_risk", 0) >= 30:
+        return {
+            "hazard": "landslide",
+            "color": "#f97316",
+            "model_basis": "Engine Terrain Gradient & Debris-Flow Runout Path (6h)",
+            "direction": "Downslope Valley Drainage Channel",
+            "cone_radius_km": 35,
+            "summary": f"Saturated slopes near {target_name} risk debris runout along downstream valley corridors.",
+            "waypoints": [
+                {"step": "T+0h", "lat": round(lat0 + 0.25, 3), "lng": round(lng0 + 0.15, 3), "label": "Upper Ridge Saturation", "detail": f"{round(rain)} mm trigger"},
+                {"step": "T+2h", "lat": round(lat0, 3), "lng": round(lng0, 3), "label": f"Slope Failure Zone · {target_name}", "detail": "High Pore Pressure"},
+                {"step": "T+6h", "lat": round(lat0 - 0.28, 3), "lng": round(lng0 - 0.18, 3), "label": "Valley Debris Runout", "detail": "Road / Stream Blockage Risk"},
+            ],
+        }
+
+    if dominant == "heatwave" or temp >= 38:
+        return {
+            "hazard": "heatwave",
+            "color": "#ef4444",
+            "model_basis": "Engine Thermal Plume Advection Trajectory (72h)",
+            "direction": "ENE Warm Air-Mass Drift",
+            "cone_radius_km": 120,
+            "summary": f"Extreme heat core around {target_name} ({round(temp)}?C) expands eastward across interior plains.",
+            "waypoints": [
+                {"step": "Day 1", "lat": round(lat0, 3), "lng": round(lng0, 3), "label": f"Thermal Core · {target_name}", "detail": f"{round(temp)}?C Peak"},
+                {"step": "Day 2", "lat": round(lat0 + 0.45, 3), "lng": round(lng0 + 0.65, 3), "label": "Eastward Plume Advection", "detail": f"{round(temp - 1)}?C Sustained"},
+                {"step": "Day 3", "lat": round(lat0 + 0.75, 3), "lng": round(lng0 + 1.25, 3), "label": "Plains Expansion Zone", "detail": f"{round(temp - 2)}?C Advisory"},
+            ],
+        }
+
+    return {
+        "hazard": dominant,
+        "color": "#22c55e",
+        "model_basis": "Engine Baseline Meteorological Drift (24h)",
+        "direction": "Stable Regional Circulation",
+        "cone_radius_km": 30,
+        "summary": f"Conditions around {target_name} remain stable ({round(combined_score)}% combined risk).",
+        "waypoints": [
+            {"step": "T+0h", "lat": round(lat0, 3), "lng": round(lng0, 3), "label": target_name, "detail": "Normal Baseline"},
+            {"step": "T+24h", "lat": round(lat0 + 0.25, 3), "lng": round(lng0 + 0.35, 3), "label": "Downwind Monitor", "detail": "Safe Threshold"},
+        ],
+    }
+
+
 @app.post("/api/v1/simulation/simulate")
 def run_disaster_simulation(sim: DisasterSimulationInput):
     """
@@ -463,6 +556,12 @@ def run_disaster_simulation(sim: DisasterSimulationInput):
         "evacuation_urgency": evacuation_urgency,
         "advisory": advisory,
         "action_items": action_items,
+        "expected_path": _compute_simulation_trajectory(sim, combined_risk, dominant_hazard, {
+            "cyclone_risk": round(cyclone_score, 1),
+            "flood_risk": round(flood_score, 1),
+            "heatwave_risk": round(heatwave_score, 1),
+            "landslide_risk": round(landslide_score, 1),
+        }),
         "automated_notification_triggered": dispatch_res["emergency_triggered"],
         "authority_approval_required": False
     }

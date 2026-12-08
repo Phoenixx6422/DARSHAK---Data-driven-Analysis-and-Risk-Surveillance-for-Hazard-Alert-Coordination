@@ -31,9 +31,8 @@
 
 [[redirects]]
   from = "/news"
-  to = "/.netlify/functions/live-api"
+  to = "/news.html"
   status = 200
-  force = true
 
 [[redirects]]
   from = "/map"
@@ -90,9 +89,8 @@
 
 [[redirects]]
   from = "/profile"
-  to = "/.netlify/functions/live-api"
+  to = "/profile.html"
   status = 200
-  force = true
 
 [[redirects]]
   from = "/profile/*"

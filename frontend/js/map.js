@@ -95,6 +95,58 @@
     });
   }
 
+  function addSimulatedTrajectory(group) {
+    if (!activeSim || !activeSim.expected_path || !Array.isArray(activeSim.expected_path.waypoints) || !activeSim.expected_path.waypoints.length) return;
+    const traj = activeSim.expected_path;
+    const col = traj.color || "#38bdf8";
+    const coords = traj.waypoints.map(w => [w.lat, w.lng]);
+
+    // Corridor / forecast cone buffer around predicted path
+    traj.waypoints.forEach((wp, idx) => {
+      const growFactor = 0.65 + (idx / Math.max(1, traj.waypoints.length - 1)) * 0.55;
+      L.circle([wp.lat, wp.lng], {
+        radius: Number(traj.cone_radius_km || 50) * 1000 * growFactor,
+        color: col,
+        weight: 1.2,
+        opacity: 0.45,
+        dashArray: "4 5",
+        fillColor: col,
+        fillOpacity: 0.08,
+        interactive: false
+      }).addTo(group);
+    });
+
+    // Outer glow + luminous dashed trajectory line
+    L.polyline(coords, { color: "#ffffff", weight: 5, opacity: 0.42, interactive: false }).addTo(group);
+    L.polyline(coords, {
+      color: col,
+      weight: 3.4,
+      opacity: 0.95,
+      dashArray: "8 6"
+    }).bindPopup(
+      `<div class="zone-popup"><strong>Expected Path (${escapeLocalHtml(String(traj.hazard || "").toUpperCase())})</strong>` +
+      `<span>${escapeLocalHtml(traj.direction || "")}</span><br>` +
+      `<span>${escapeLocalHtml(traj.summary || "")}</span></div>`
+    ).addTo(group);
+
+    // Step waypoint pins along the predicted track
+    traj.waypoints.forEach(wp => {
+      L.marker([wp.lat, wp.lng], {
+        icon: L.divIcon({
+          className: "aqi-badge-wrap",
+          iconSize: [58, 22],
+          iconAnchor: [29, 11],
+          html: `<span class="aqi-badge-pin" style="background:${escapeLocalHtml(col)};">${escapeLocalHtml(wp.step)}</span>`
+        })
+      }).bindTooltip(
+        `<strong>${escapeLocalHtml(wp.step)} · ${escapeLocalHtml(wp.label)}</strong><br>${escapeLocalHtml(wp.detail)}`,
+        { sticky: true, direction: "top", className: "glass-stat-tooltip" }
+      ).bindPopup(
+        `<div class="zone-popup"><strong>${escapeLocalHtml(wp.step)} · ${escapeLocalHtml(wp.label)}</strong><span>${escapeLocalHtml(wp.detail)}</span></div>`
+      ).addTo(group);
+    });
+  }
+
   function addCyclone(group, detailed) {
     const simHasCyclone = Boolean(activeSim && activeSim.inputs && Number(activeSim.inputs.wind_speed_kmh) >= 60);
     const liveHasCyclone = Boolean(track && track.active && track.current);
@@ -638,6 +690,9 @@
 
     if (name === "Risk Zones") addZonePopups(group);
     if (name === "Risk Zones") addCyclone(group, false);
+    if (activeSim && (name === "Risk Zones" || name === "Cyclone" || name === "Flood" || name === "Landslide")) {
+      addSimulatedTrajectory(group);
+    }
     layerCache[name] = group;
     return group;
   }

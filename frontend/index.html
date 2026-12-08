@@ -281,14 +281,26 @@
               <p id="sim-result-advisory" style="margin: 0; font-size: 0.85rem; color: #334155; line-height: 1.4;"></p>
             </div>
 
+            <div id="sim-trajectory-box" style="margin: 12px 0; padding: 12px 14px; background: #ffffff; border-radius: 8px; border: 1px solid #cbd5e1; display: none;">
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px;">
+                <strong id="sim-traj-title" style="font-size: 0.86rem; color: #0284c7;">Engine Expected Path</strong>
+                <span id="sim-traj-meta" style="font-size: 0.78rem; color: #64748b; font-weight: 600;"></span>
+              </div>
+              <p id="sim-traj-summary" style="margin: 0 0 8px; font-size: 0.82rem; color: #334155;"></p>
+              <div id="sim-traj-steps" style="display: flex; flex-wrap: wrap; gap: 6px;"></div>
+            </div>
+
             <div id="sim-alert-status-box" style="margin-bottom: 14px; font-size: 0.84rem; display: flex; align-items: center; gap: 8px;">
               <span id="sim-alert-pill" style="display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #ef4444;"></span>
               <span id="sim-alert-text" style="font-weight: 600;">Automated Notification Dispatched (Zero Authority Approval)</span>
             </div>
 
-            <div style="display: flex; gap: 10px; margin-top: 14px;">
+            <div style="display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px;">
               <button type="button" id="apply-sim-to-dashboard-btn" style="flex: 1; padding: 10px 16px; background: #0284c7; color: #fff; border: none; border-radius: 8px; font-weight: 600; font-size: 0.88rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px;">
                 <i data-lucide="check"></i> Apply This Scenario to Dashboard &amp; Map
+              </button>
+              <button type="button" id="sim-view-map-path-btn" style="padding: 10px 16px; background: #0f172a; color: #fff; border: none; border-radius: 8px; font-weight: 600; font-size: 0.88rem; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;">
+                <i data-lucide="route"></i> View Expected Path on Map
               </button>
             </div>
           </div>
