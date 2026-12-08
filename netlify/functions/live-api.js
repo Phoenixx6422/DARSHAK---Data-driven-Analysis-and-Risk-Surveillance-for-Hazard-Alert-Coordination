@@ -184,7 +184,8 @@ function getCloudProfileStore(event) {
       netlifyBlobs.connectLambda(event);
     }
     if (typeof netlifyBlobs.getStore === "function") {
-      return netlifyBlobs.getStore({ name: "darshak-cloud-profiles", consistency: "strong" });
+      // connectLambda does not configure uncachedEdgeURL, so strong consistency throws BlobsConsistencyError.
+      return netlifyBlobs.getStore("darshak-cloud-profiles");
     }
   } catch (err) {
     console.warn("Netlify Blobs init warning:", err && err.message ? err.message : err);
@@ -201,7 +202,9 @@ async function readCloudProfile(event, userKey) {
         memoryProfiles.set(userKey, saved);
         return { ...DEFAULT_PROFILE, ...saved, userKey, cloud_persisted: true, cloud_provider: "netlify-blobs" };
       }
-    } catch (_) {}
+    } catch (err) {
+      console.warn("Netlify Blobs read error:", err && err.message ? err.message : err);
+    }
   }
   const mem = memoryProfiles.get(userKey);
   const provider = store ? "netlify-blobs" : "memory-fallback";
@@ -226,7 +229,9 @@ async function writeCloudProfile(event, userKey, updates) {
     try {
       await store.setJSON("profile_" + userKey, nextProfile);
       provider = "netlify-blobs";
-    } catch (_) {}
+    } catch (err) {
+      console.warn("Netlify Blobs write error:", err && err.message ? err.message : err);
+    }
   }
   return { ...nextProfile, cloud_provider: provider };
 }
@@ -1332,14 +1337,15 @@ function runSimulation(simInput) {
   };
 }
 
-function jsonResponse(statusCode, body) {
+function jsonResponse(statusCode, body, extraHeaders = {}) {
   return {
     statusCode,
     headers: {
       "Content-Type": "application/json",
       "Access-Control-Allow-Origin": "*",
       "Access-Control-Allow-Headers": "Content-Type",
-      "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS"
+      "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
+      ...extraHeaders
     },
     body: JSON.stringify(body)
   };
@@ -1416,11 +1422,11 @@ exports.handler = async (event) => {
   }
   if (pathname === "/profile" && event.httpMethod === "GET") {
     const userKey = resolveUserKey(qs, body);
-    return jsonResponse(200, await readCloudProfile(event, userKey));
+    return jsonResponse(200, await readCloudProfile(event, userKey), { "Cache-Control": "no-store" });
   }
   if (pathname === "/profile" && event.httpMethod === "PUT") {
     const userKey = resolveUserKey(qs, body);
-    return jsonResponse(200, await writeCloudProfile(event, userKey, body));
+    return jsonResponse(200, await writeCloudProfile(event, userKey, body), { "Cache-Control": "no-store" });
   }
   if (pathname === "/profile/message" && event.httpMethod === "POST") {
     if (!String(body.message || "").trim()) return jsonResponse(400, { detail: "Message cannot be empty." });
@@ -1431,16 +1437,34 @@ exports.handler = async (event) => {
     const phone = String(body.phone || "").trim();
     if (!name || !phone) return jsonResponse(400, { detail: "Name and phone are required." });
     const userKey = resolveUserKey(qs, { phone });
-    await writeCloudProfile(event, userKey, { name, phone });
-    return jsonResponse(200, { name, phone, mode: "registered" });
+    const existing = await readCloudProfile(event, userKey);
+    const hasCustomName = existing.name && existing.name !== DEFAULT_PROFILE.name && existing.name !== "DARSHak User";
+    const saved = await writeCloudProfile(event, userKey, {
+      name: hasCustomName ? existing.name : name,
+      phone: existing.phone || phone
+    });
+    return jsonResponse(200, { name: saved.name, phone: saved.phone, mode: "registered" }, { "Cache-Control": "no-store" });
   }
   if (pathname === "/auth/google" && event.httpMethod === "POST") {
     const name = String(body.name || "Google User").trim();
     const email = String(body.email || "").trim();
     const picture = String(body.picture || "").trim();
     const userKey = resolveUserKey(qs, { email });
-    await writeCloudProfile(event, userKey, { name, email, picture });
-    return jsonResponse(200, { name, email, picture, sub: body.sub || "", mode: "google", createdAt: body.createdAt || "" });
+    const existing = await readCloudProfile(event, userKey);
+    const hasCustomName = existing.name && existing.name !== DEFAULT_PROFILE.name && existing.name !== "DARSHak User" && existing.name !== "Google User";
+    const saved = await writeCloudProfile(event, userKey, {
+      name: hasCustomName ? existing.name : name,
+      email: existing.email || email,
+      picture: picture || existing.picture || ""
+    });
+    return jsonResponse(200, {
+      name: saved.name,
+      email: saved.email || email,
+      picture: saved.picture || picture,
+      sub: body.sub || "",
+      mode: "google",
+      createdAt: body.createdAt || ""
+    }, { "Cache-Control": "no-store" });
   }
   if (pathname === "/auth/guest" && event.httpMethod === "POST") {
     return jsonResponse(200, { name: "Guest", phone: null, mode: "guest" });

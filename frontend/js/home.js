@@ -77,6 +77,7 @@ let currentHomeScoreContext = {
 async function initializeHome() {
   const content = document.querySelector(".home-content");
   content.setAttribute("aria-busy", "true");
+  setupHomeFeedback();
 
   const homeInfoBtn = document.getElementById("home-safety-info-btn");
   if (homeInfoBtn && !homeInfoBtn.dataset.boundSafetyInfo) {
@@ -1150,3 +1151,43 @@ function initializeGovtFeed() {
 }
 
 initializeHome().catch(error => showToast(error.message, true));
+
+function setupHomeFeedback() {
+  const feedbackForm = document.getElementById("home-feedback-form");
+  const msgInput = document.getElementById("home-feedback-message");
+  const catSelect = document.getElementById("home-feedback-category");
+  const statusEl = document.getElementById("home-feedback-status");
+  const submitBtn = document.getElementById("home-feedback-submit");
+  if (!feedbackForm || !msgInput) return;
+
+  feedbackForm.addEventListener("submit", async ev => {
+    ev.preventDefault();
+    const text = msgInput.value.trim();
+    if (!text) {
+      msgInput.focus();
+      showToast("Please write a feedback message before sending.", true);
+      return;
+    }
+    const category = catSelect ? catSelect.value : "General Feedback";
+    const fullMsg = `[${category}] ${text}`;
+    const sender = (currentHomeScoreContext && currentHomeScoreContext.location) ||
+      (document.getElementById("greeting-name") && document.getElementById("greeting-name").textContent) ||
+      "DARSHAK User";
+    if (submitBtn) submitBtn.disabled = true;
+    try {
+      if (typeof sendSupportMessage === "function") {
+        await sendSupportMessage(fullMsg, sender);
+      }
+      msgInput.value = "";
+      if (statusEl) {
+        statusEl.textContent = "Thank you! Your feedback has been sent to the DARSHAK team.";
+        statusEl.hidden = false;
+      }
+      showToast("Feedback sent. Thank you for helping improve DARSHAK!");
+    } catch (err) {
+      showToast(err.message || "Could not send feedback right now.", true);
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
+  });
+}

@@ -1894,12 +1894,14 @@ html[data-theme="dark"] body[data-page="map"] .map-floating-dock {
   border-color: rgba(148, 163, 184, 0.28);
 }
 .map-dock-bar {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
 }
 .map-dock-title {
+  grid-column: 1;
+  justify-self: start;
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -1907,16 +1909,31 @@ html[data-theme="dark"] body[data-page="map"] .map-floating-dock {
   font-size: 12px;
 }
 .map-dock-toggle-btn {
-  padding: 5px 11px !important;
+  grid-column: 2;
+  justify-self: center;
+  padding: 5px 14px !important;
   min-height: 30px !important;
   font-size: 11px !important;
   border-radius: 999px !important;
 }
 .map-dock-scroll {
-  max-height: 29vh;
+  max-height: 28vh;
   overflow-y: auto;
   display: grid;
   gap: 10px;
+  transition: max-height 0.18s cubic-bezier(.22, 1, .36, 1);
+}
+@media (max-width: 640px) {
+  .map-dock-bar {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+  .map-dock-title {
+    justify-content: center;
+    text-align: center;
+  }
 }
 .map-floating-dock.is-collapsed .map-dock-scroll {
   display: none;
@@ -1973,3 +1990,39 @@ body[data-page="map"] #map-error {
     right: 10px;
   }
 }
+
+.home-feedback-card {
+  margin-top: 18px;
+  padding: 18px 22px;
+}
+.home-feedback-form { display: grid; gap: 10px; }
+.home-feedback-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.home-feedback-row select,
+.home-feedback-row input {
+  padding: 9px 13px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.42);
+  background: rgba(255, 255, 255, 0.56);
+  color: inherit;
+  font-size: 13px;
+}
+.home-feedback-row select { flex: 0 0 auto; min-width: 195px; }
+.home-feedback-row input { flex: 1 1 260px; min-width: 220px; }
+.home-feedback-status {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: #059669;
+}
+html[data-theme="dark"] .home-feedback-row select,
+html[data-theme="dark"] .home-feedback-row input {
+  background: rgba(15, 23, 42, 0.65);
+  border-color: rgba(148, 163, 184, 0.3);
+  color: #f1f5f9;
+}
+html[data-theme="dark"] .home-feedback-status { color: #34d399; }

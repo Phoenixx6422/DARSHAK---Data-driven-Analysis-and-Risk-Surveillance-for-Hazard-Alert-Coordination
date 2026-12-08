@@ -1405,15 +1405,55 @@
     }
     const dockEl = document.getElementById("map-floating-dock");
     const dockToggleBtn = document.getElementById("map-dock-toggle");
+    const dockScroll = dockEl ? dockEl.querySelector(".map-dock-scroll") : null;
     if (dockEl && dockToggleBtn) {
+      const MIN_DOCK_VH = 28;
+      const MAX_DOCK_VH = 68;
+      let dockVh = MIN_DOCK_VH;
+      let lastScrollTop = 0;
+
+      function applyDockHeight(vh) {
+        dockVh = Math.max(MIN_DOCK_VH, Math.min(MAX_DOCK_VH, vh));
+        if (dockScroll) {
+          dockScroll.style.maxHeight = `${dockVh.toFixed(1)}vh`;
+        }
+        dockEl.classList.toggle("is-expanded", dockVh > MIN_DOCK_VH + 2);
+      }
+
       dockToggleBtn.addEventListener("click", () => {
         const collapsed = dockEl.classList.toggle("is-collapsed");
+        if (collapsed) applyDockHeight(MIN_DOCK_VH);
         dockToggleBtn.setAttribute("aria-expanded", String(!collapsed));
         dockToggleBtn.innerHTML = collapsed
           ? '<i data-lucide="chevron-up"></i> <span>Show Telemetry</span>'
           : '<i data-lucide="chevron-down"></i> <span>Minimize</span>';
         refreshIcons();
       });
+
+      if (dockScroll) {
+        dockEl.addEventListener("wheel", ev => {
+          if (dockEl.classList.contains("is-collapsed")) return;
+          ev.stopPropagation();
+          if (ev.deltaY > 0) {
+            applyDockHeight(dockVh + Math.max(4, Math.min(12, ev.deltaY * 0.08)));
+          } else if (ev.deltaY < 0) {
+            if (dockScroll.scrollTop <= 48 || ev.deltaY <= -28) {
+              applyDockHeight(dockVh - Math.max(4, Math.min(12, Math.abs(ev.deltaY) * 0.08)));
+            }
+          }
+        }, { passive: true });
+
+        dockScroll.addEventListener("scroll", () => {
+          if (dockEl.classList.contains("is-collapsed")) return;
+          const st = dockScroll.scrollTop;
+          if (st > lastScrollTop && st > 8) {
+            applyDockHeight(Math.max(dockVh, Math.min(MAX_DOCK_VH, MIN_DOCK_VH + st * 0.14)));
+          } else if (st < lastScrollTop && st <= 24) {
+            applyDockHeight(MIN_DOCK_VH + (st / 24) * 6);
+          }
+          lastScrollTop = st;
+        }, { passive: true });
+      }
     }
     window.setTimeout(() => map.invalidateSize({ animate: false }), 60);
     setSatelliteMode(true, true);

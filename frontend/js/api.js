@@ -310,14 +310,19 @@ async function loginWithGoogle(googleUser) {
     try { localStorage.setItem("darshak.session", JSON.stringify(session)); } catch (_) {}
   }
   const currentProfile = await getProfile();
-  await saveProfile({
-    ...currentProfile,
-    name: currentProfile.name && currentProfile.name !== "DARSHAK User" && currentProfile.name !== "DARSHak User"
-      ? currentProfile.name
-      : (session.name || currentProfile.name),
-    email: session.email || currentProfile.email || "",
-    picture: session.picture || currentProfile.picture || ""
-  });
+  const resolvedName = currentProfile.name && currentProfile.name !== "DARSHAK User" && currentProfile.name !== "DARSHak User" && currentProfile.name !== "Google User"
+    ? currentProfile.name
+    : (session.name || currentProfile.name);
+  const resolvedEmail = currentProfile.email || session.email || "";
+  const resolvedPicture = session.picture || currentProfile.picture || "";
+  if (resolvedName !== currentProfile.name || resolvedEmail !== currentProfile.email || resolvedPicture !== (currentProfile.picture || "")) {
+    await saveProfile({
+      ...currentProfile,
+      name: resolvedName,
+      email: resolvedEmail,
+      picture: resolvedPicture
+    });
+  }
   return session;
 }
 
@@ -348,6 +353,7 @@ function getSession() {
 }
 
 function clearSession() {
+  profileDraft = null;
   if (typeof sessionStorage !== "undefined") {
     sessionStorage.removeItem("darshak.session");
     sessionStorage.removeItem("darshak.profile.details");
@@ -643,7 +649,7 @@ async function getProfile() {
       try { sessionStorage.removeItem("darshak.profile.details"); } catch (_) {}
     }
     const userKey = getProfileUserKey();
-    const remote = await requestApi(`/profile?userKey=${encodeURIComponent(userKey)}`);
+    const remote = await requestApi(`/profile?userKey=${encodeURIComponent(userKey)}&_t=${Date.now()}`);
     const merged = remote && typeof remote === "object" ? { ...remote } : {};
     const session = getSession();
     if (session && session.mode === "google") {

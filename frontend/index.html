@@ -149,6 +149,30 @@
           <div class="loading-state">Fetching official advisories from Government of India portals…</div>
         </div>
       </section>
+
+      <section class="card home-feedback-card" id="home-feedback-section" aria-label="Send feedback">
+        <div class="section-title">
+          <div>
+            <p class="eyebrow">HELP US IMPROVE DARSHAK</p>
+            <h2>Send Feedback</h2>
+          </div>
+          <i class="section-symbol" data-lucide="message-square-heart"></i>
+        </div>
+        <p class="subheading" style="margin-top:0;margin-bottom:12px;">Report missing alerts, inaccurate local conditions, or share suggestions directly with the DARSHAK team.</p>
+        <form id="home-feedback-form" class="home-feedback-form">
+          <div class="home-feedback-row">
+            <select id="home-feedback-category" aria-label="Feedback category">
+              <option value="General Feedback">General Feedback</option>
+              <option value="Alert Accuracy">Alert / Risk Score Accuracy</option>
+              <option value="Map & Layers">Map &amp; Satellite Layers</option>
+              <option value="Bug Report">Bug / Issue Report</option>
+            </select>
+            <input id="home-feedback-message" type="text" maxlength="500" placeholder="Write your feedback or suggestion..." required>
+            <button type="submit" id="home-feedback-submit" class="button button-primary"><i data-lucide="send"></i> Send Feedback</button>
+          </div>
+          <p id="home-feedback-status" class="home-feedback-status" hidden></p>
+        </form>
+      </section>
     </main>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
