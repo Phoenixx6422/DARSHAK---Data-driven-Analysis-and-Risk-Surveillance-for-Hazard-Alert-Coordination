@@ -1,27 +1,48 @@
 # **DARSHAK** — Data-driven Analysis and Risk Surveillance for Hazard Alert Coordination
-**Pre-Disaster Management & Early Warning System (PDEWS) · Full-Stack Live Risk Intelligence Platform**
+**Pre-Disaster Management & Early Warning System (PDEWS) · Web Dashboard, Serverless Cloud API & Native Android App**
 
 ---
 
 ## Overview
 
-**DARSHAK** (**Data-driven Analysis and Risk Surveillance for Hazard Alert Coordination**) is an India-focused multi-hazard early warning dashboard, serverless + FastAPI backend, and 5-pipeline machine learning engine built to monitor meteorological, hydrological, coastal, terrain, seismic, and official Government of India disaster feeds in real time.
+**DARSHAK** (**Data-driven Analysis and Risk Surveillance for Hazard Alert Coordination**) is an India-focused multi-hazard early warning platform consisting of:
+1. A frosted-glass **Web Dashboard** (`frontend/`) deployed over Netlify CDN
+2. A **Serverless Cloud API** (`netlify/functions/live-api.js`) + **FastAPI ML Backend** (`backend/`)
+3. A **5-Pipeline Machine Learning Engine** (`ml_engine/`)
+4. A **Native Android App (Kotlin + Jetpack Compose)** built and packaged from `C:\Users\Himanshu\AndroidStudioProjects\Darshak`
 
 ### Core Capabilities
-- **Live Real-Time Telemetry:** Fetches live weather and river discharge from **Open-Meteo Weather & GloFAS Flood APIs**, active North Indian Ocean storms from **GDACS RSS**, India news from **Google News RSS**, reverse-geocoded place names via **OpenStreetMap Nominatim**, and official advisories from **NDMA SACHET (`sachet.ndma.gov.in`)** & **PIB India (`pib.gov.in`)**.
+- **Live Real-Time Telemetry:** Fetches live weather & river discharge from **Open-Meteo Weather & GloFAS Flood APIs**, air quality (`PM2.5`, `PM10`, US AQI) from **Open-Meteo CAMS**, active North Indian Ocean storms from **GDACS RSS**, India hazard news from **Google News RSS**, forward/reverse place resolution via **OpenStreetMap Nominatim**, seismic catalogs from **USGS ComCat**, and official Government of India advisories from **NDMA SACHET (`sachet.ndma.gov.in`)** & **PIB India (`pib.gov.in`)**.
 - **5-Hazard Machine Learning Engine (`ml_engine/`):** Dedicated `scikit-learn` / `.joblib` models for **Cyclone**, **Flood**, **Heatwave**, **Landslide**, and **Earthquake** hazard scoring combined into **`SafetyScore = 100 - combined_risk`**.
-- **Interactive Multi-Layer Map (`frontend/map.html`):**
-  - Floating glassmorphic layer selector (`General Live Map`, `Precipitation`, `Flood Risk`, `Landslide`, `Earthquake & Tectonics`, `Cyclone`, `Wind`, `Pressure`).
-  - Red–Green risk scale (`0–24.9 Safe`, `25–49.9 Moderate`, `50–74.9 High/Sensitive`, `75–100 Critical/Highly Sensitive`) for Flood, Landslide, and Earthquake views.
-  - **Seismic Plates overlay** (Indian–Eurasian MHT, Indo-Burman Trench, Kutch Rift, Narmada–Son Fault, BIS Zones II–V) exclusively on **Earthquake & Tectonics**.
-  - **Satellite Imagery toggle** (Esri World Imagery + reference labels vs. Gray Street Map) on both the Risk Map and Home Mini Map.
-  - **Light & Dark Mode** frosted glassmorphism UI + 5-second Google-Earth zoom-out intro transitioning to Mini Map.
-- **Interactive Disaster Simulator:** What-if hazard simulator (`index.html` modal) with live sliders and preconfigured scenarios; isolated from real-time views until triggered and reversible via **"Go Back to Real-Time Data"**.
-- **Cloud User Profiles & Emergency Vault:** Google Sign-In (`email`/`name`/`avatar`) + per-user cloud persistence of emergency contacts, family contacts, blood group, medical notes, and current location via **`@netlify/blobs` (`darshak-cloud-profiles`)** on Netlify and **`user_profiles_cloud`** SQLite storage on FastAPI, with Notifications-only alert preferences.
+- **Transparent `[i]` Formula & Step-by-Step Breakdown:** Clicking `[i]` on the Home SafetyScore card, Disaster Simulator modal, or any Risk Map popup opens the exact general formula (`RainRisk`, `WindRisk`, `PressureRisk`, hazard weighting, and spatial attenuation) together with plugged-in numbers for that specific location.
+- **Full-Screen Frosted-Glass Risk Map (`frontend/map.html`):**
+  - Edge-to-edge full-screen satellite map (**Esri World Imagery** default with Street Map toggle) surrounded by translucent frosted-glass floating windows and a scroll-responsive, centered-toggle **Live Telemetry Dock**.
+  - Merged **Flood & Precipitation** layer, **Hazard Map**, **Landslide**, **Earthquake & Tectonics**, **Cyclone**, **AQI**, and **Pressure** layer pills.
+  - **Seismic Plates overlay** (Indian–Eurasian MHT, Indo-Burman Trench, Kutch Rift, Narmada–Son Fault, BIS Zones II–V) unlocked exclusively on **Earthquake & Tectonics**.
+  - Clicking **View Full Map** or anywhere on the Home Mini Map opens the full interactive map directly; **Light & Dark Mode** frosted glassmorphism applies across Home, Map, News, Profile, and Login.
+- **Interactive Disaster Simulator & Spatial Decay:**
+  - Simulates what-if cyclone, flood, heatwave, and landslide scenarios with predicted `expected_path` trajectory waypoints, isolated from real-time views and reversible via **"Go Back to Real-Time Data"**.
+  - Clicking or searching any coordinate on the Risk Map during active Simulation Mode computes a distance-attenuated **Simulated SafetyScore** (`ImpactFactor = max(0.05, exp(-(d / ScaleKm)^1.65))`).
+- **Cloud User Profiles, Emergency Vault & Cloud Feedback (`@netlify/blobs` + SQLite):**
+  - Google Sign-In (`email`/`name`/`avatar`) and Phone Sign-In restore previously saved cloud profiles across sign-out and re-sign-in via **`@netlify/blobs`** store **`darshak-cloud-profiles`** (`GET/PUT /profile?userKey=...`).
+  - Inline **`Edit` / `Done`** profile fields validate and sync directly to the cloud without losing edits (`name`, `phone`, `email`, `location` + GPS, `emergencyContact`, `familyContacts`, `bloodGroup`, `otherInfo`, `preferences`).
+  - Home **Send Feedback** section & Profile **Send a message** (`POST /profile/message`) persist user feedback directly in Netlify Blobs store **`darshak-cloud-feedback`** (readable via `GET /profile/messages`) and in SQLite **`support_messages`** on FastAPI.
 
 ### Critical Architectural Rule (Fixed)
 > **The Disaster Management Authority has NO involvement in generating, approving, modifying, or influencing predictions, risk assessments, or alerts.**
 > Whenever combined risk reaches **High** (`50 <= risk < 75`, `SafetyScore <= 50`) or **Critical** (`risk >= 75`, `SafetyScore <= 25`), automated notifications (`WebSocket`, `In-App`) are triggered immediately with `authority_approval_required = False`.
+
+---
+
+## Native Android App (`Kotlin + Jetpack Compose + Material 3`)
+
+- **Project Location:** `C:\Users\Himanshu\AndroidStudioProjects\Darshak`
+- **APK Output:** `app/build/outputs/apk/debug/app-debug.apk` (also exported to `DARSHAK.apk`)
+- **Cloud Integration:** Connects directly over HTTPS via **Retrofit + OkHttp (10 MB disk cache, keep-alive connection pool, parallel coroutines)** to `https://darshakapp.netlify.app/.netlify/functions/live-api/`.
+- **Mobile Features & Parity:**
+  - Full-screen **osmdroid** Satellite (`EsriWorldImagery`) & Street map with tap-anywhere SafetyScore evaluation, spatial simulation decay, `[i]` formula breakdown dialogs, and Earthquake-only tectonic plates.
+  - Cloud Email / Phone / Guest login synced to the same `darshak-cloud-profiles` keys as Web.
+  - Fused Location GPS (`lastLocation` + high-accuracy `getCurrentLocation` fallback), Disaster Simulator dialog, NDMA/PIB bulletins, Send Feedback (`POST /profile/message`), and Cloud Emergency Vault editor.
 
 ---
 
@@ -45,22 +66,19 @@ Each hazard model is trained in `ml_engine/` (`LogisticRegression` / `HistGradie
 
 ---
 
-## Hosting Architecture & Capacity
-
-DARSHAK supports two production deployment modes with route parity:
+## Hosting Architecture & Cloud Endpoints
 
 ### 1. Netlify Static + Serverless Deployment (`netlify.toml` + `netlify/functions/live-api.js`)
-- **Static CDN (`frontend/`):** Serves HTML/CSS/JS globally over Netlify's edge CDN.
-- **Serverless Backend (`netlify/functions/live-api.js`, Node 20):** Handles `/health`, `/weather`, `/risk/*`, `/news`, `/alerts/*`, `/cyclone/*`, `/map/live-data`, `/locations/*` (forward & reverse geocoding), `/govt/alerts`, `/flood/analysis`, `/landslide/analysis`, `/earthquake/analysis`, `/profile`, `/auth/*`, and `/api/v1/simulation/*`.
-- **Rate-Limit Shielding & Cloud Storage:** Uses a **5-minute in-memory TTL cache** (`CACHE_TTL_MS = 5 * 60 * 1000`) per function instance for Open-Meteo, RSS, USGS, and reverse-geocoding responses to absorb traffic spikes without hitting upstream API limits, paired with **`@netlify/blobs`** (`darshak-cloud-profiles`) for durable per-user cloud profile & emergency contact storage.
-- **Capacity Boundaries:**
-  - Concurrency scales automatically across Netlify Function instances; actual monthly request, bandwidth, function execution time, and Blob storage limits depend on the active Netlify hosting plan (Free Starter vs. Pro).
-  - Upstream unauthenticated data providers (**Open-Meteo**, **OpenStreetMap Nominatim**, **USGS ComCat**, **NDMA SACHET**) enforce their own fair-use / IP rate limits when cache misses occur.
-  - Note: Lightweight serverless JS mode uses deterministic meteorological/hydrological scoring mirrors; full Python `scikit-learn` `.joblib` ML inference and WebSocket `/ws/alerts` streams run on the FastAPI container runtime below.
+- **Static CDN (`frontend/`):** Serves HTML/CSS/JS over Netlify's edge CDN with clean-URL rewrites (`/map`, `/news`, `/profile`).
+- **Serverless Backend (`netlify/functions/live-api.js`, Node 20):** Exposes `/health`, `/weather`, `/risk/*`, `/news`, `/alerts/*`, `/cyclone/*`, `/map/live-data`, `/locations/*`, `/govt/alerts`, `/flood/analysis`, `/landslide/analysis`, `/aqi/analysis`, `/earthquake/analysis`, `/profile`, `/profile/message`, `/profile/messages`, `/auth/*`, and `/api/v1/simulation/*`.
+- **Cloud Storage (`@netlify/blobs`):**
+  - **`darshak-cloud-profiles`:** Per-user profile & emergency vault persisted under `profile_<userKey>` (`Cache-Control: no-store` on read/write).
+  - **`darshak-cloud-feedback`:** Submitted Home & Profile feedbacks persisted under `feedback_<timestamp>_<id>` (`POST /profile/message` -> `GET /profile/messages`).
+- **Rate-Limit Shielding:** 5-minute in-memory TTL cache (`CACHE_TTL_MS = 5 * 60 * 1000`) per function instance for Open-Meteo, RSS, USGS, and reverse-geocoding responses.
 
 ### 2. Full-Stack FastAPI / Docker Deployment (`Dockerfile`, `docker-compose.yml`)
 - **FastAPI + Uvicorn (`backend/app/main.py`):** Runs full Python 3.12 ML pipelines (`ml_engine/risk_engine/aggregator.py`), WebSockets (`/ws/alerts`), and SQLite persistence (`backend/data/pdews_records.db`) + static UI at `/ui`.
-- **Docker Compose Stack:** Includes PostGIS 15 (`5432`), FastAPI Backend (`8000`), Health API (`8001`), Prometheus (`9090`), and Grafana (`3001`), scaling according to host/cloud VM CPU & RAM.
+- **Docker Compose Stack:** PostGIS 15 (`5432`), FastAPI Backend (`8000`), Health API (`8001`), Prometheus (`9090`), and Grafana (`3001`).
 
 ---
 
@@ -69,12 +87,12 @@ DARSHAK supports two production deployment modes with route parity:
 | Member | Primary Responsibility | Integrated Directory | Key Components & Artifacts |
 | :--- | :--- | :--- | :--- |
 | **Yash Raj** | Project Lead + System Architecture | Root (`/`) | System architecture, Docker Compose coordination, integration |
-| **Himanshu Shukla** | Database, Persistence & Monitoring | `db/`, `monitoring/`, `backend/app/notifications/`, `backend/app/storage/` | PostgreSQL + PostGIS, SQLite + Netlify Blobs cloud persistence, Prometheus, Grafana, Automated Notification Gateway |
+| **Himanshu Shukla** | Database, Persistence & Monitoring | `db/`, `monitoring/`, `backend/app/notifications/`, `backend/app/storage/` | PostgreSQL + PostGIS, SQLite + Netlify Blobs cloud persistence (`darshak-cloud-profiles`, `darshak-cloud-feedback`), Prometheus, Grafana, Automated Notification Gateway |
 | **Vaibhav Rawat** | Backend & APIs | `backend/`, `netlify/functions/` | FastAPI REST endpoints, WebSockets, live Open-Meteo / GloFAS / USGS / SACHET / PIB / Nominatim ingestion, Netlify serverless mirror |
 | **Magai Akash Jagdish** | Data Engineering & GIS | `data_pipeline/` | ETL pipelines, GeoJSON risk zones, India ADM0/ADM1 boundaries, PostGIS spatial queries |
-| **Sanskar Dave** | Frontend & Dashboard | `frontend/` | **DARSHAK** glassmorphic UI (`login.html`, `index.html`, `map.html`, `news.html`, `profile.html`), Satellite & Seismic Plate layers, Dark Mode, Disaster Simulator |
+| **Sanskar Dave** | Frontend & Dashboard | `frontend/` | **DARSHAK** frosted-glass UI (`login.html`, `index.html`, `map.html`, `news.html`, `profile.html`), full-screen Satellite map, Seismic Plate layers, Dark Mode, Disaster Simulator, Send Feedback |
 | **Mune Harshvardhan Jagdish** | Hazard / Domain ML & Research | `ml_engine/` | Cyclone, Flood, Heatwave, Landslide & Earthquake ML pipelines + 5-hazard SafetyScore aggregator |
-| **Tushar Kanaujiya** | Testing & Deployment | `backend/tests/`, `frontend/tests/` | **60 Python Pytest tests + 79 JavaScript Jest tests (139 automated tests total)** |
+| **Tushar Kanaujiya** | Testing & Deployment | `backend/tests/`, `frontend/tests/` | **60 Python Pytest tests + 79 JavaScript Jest tests (139 automated tests total)** + Android APK build |
 
 ---
 
@@ -84,13 +102,13 @@ DARSHAK supports two production deployment modes with route parity:
 .
 ├── Dockerfile                         # Python 3.12 container running uvicorn backend.app.main:app
 ├── docker-compose.yml                 # PostGIS 15, Backend (:8000), Health API (:8001), Prometheus (:9090), Grafana (:3001)
-├── netlify.toml                       # Netlify publish="frontend", functions="netlify/functions", API rewrites -> live-api
-├── package.json                       # Root dependencies (@netlify/blobs for cloud profile persistence)
-├── README.md                          # Project overview, ML datasets, hosting capacity & quick start
+├── netlify.toml                       # Netlify publish="frontend", functions="netlify/functions", clean URLs & API rewrites
+├── package.json                       # Root dependencies (@netlify/blobs for cloud profile & feedback persistence)
+├── README.md                          # Project overview, Web/Android stack, cloud endpoints & quick start
 ├── read.md                            # Deep technical reference for developers & AI models
 │
 ├── netlify/functions/
-│   └── live-api.js                    # Node 20 serverless mirror of live FastAPI endpoints + Netlify Blobs cloud store
+│   └── live-api.js                    # Node 20 serverless mirror + Netlify Blobs (profiles & feedback stores)
 │
 ├── backend/
 │   ├── requirements.txt               # FastAPI, Uvicorn, Pydantic, SQLAlchemy, psycopg2-binary, websockets, pytest, scikit-learn, joblib
@@ -98,7 +116,7 @@ DARSHAK supports two production deployment modes with route parity:
 │       ├── main.py                    # FastAPI REST & WebSocket API, mounts frontend/ at /ui
 │       ├── notifications/             # Automated Notification Gateway (zero authority approval)
 │       ├── services/                  # Open-Meteo, GloFAS, Google News RSS, GDACS, NDMA SACHET, PIB India, USGS, Nominatim
-│       └── storage/                   # SQLite (user_profiles_cloud, assessments, simulations, alerts) + JSON audit mirrors
+│       └── storage/                   # SQLite (user_profiles_cloud, support_messages, assessments, simulations, alerts)
 │
 ├── ml_engine/
 │   ├── hazard_cyclone/                # IBTrACS NIO Cyclone ML pipeline
@@ -112,7 +130,7 @@ DARSHAK supports two production deployment modes with route parity:
 │
 └── frontend/                          # DARSHAK Web Dashboard
     ├── login.html, index.html, map.html, news.html, profile.html
-    ├── css/styles.css                 # Frosted glassmorphism, light/dark themes, horizontal + floating map controls
+    ├── css/styles.css                 # Frosted glassmorphism, light/dark themes, full-screen floating map windows
     ├── data/                          # India ADM0/ADM1 GeoJSON boundaries + mock fallbacks
     ├── js/                            # api.js, utils.js, layout.js, login.js, home.js, map.js, cyclone.js, news.js, profile.js
     └── tests/                         # 79 Jest unit tests
@@ -151,9 +169,11 @@ python -m uvicorn app.main:app --host 127.0.0.1 --port 8080
 - **WebSocket Alerts Stream:** `ws://localhost:8080/ws/alerts`
 - **ML Pipeline Status:** `http://localhost:8080/api/v1/ml/status`
 - **Storage Status:** `http://localhost:8080/api/v1/storage/status`
+- **Feedback Viewer API:** `http://localhost:8080/profile/messages` (or `/.netlify/functions/live-api/profile/messages` on Netlify)
 
-### 5. Run Full Stack with Docker Compose
-```bash
-docker compose up --build
+### 5. Build the Native Android APK
+```powershell
+cd C:\Users\Himanshu\AndroidStudioProjects\Darshak
+.\gradlew.bat testDebugUnitTest assembleDebug
 ```
-- Backend & UI on `:8000` (`/ui`), PostGIS on `:5432`, Prometheus on `:9090`, Grafana on `:3001` (`admin` / `admin`).
+- Install APK to USB-connected Android device: `adb install -r app\build\outputs\apk\debug\app-debug.apk`

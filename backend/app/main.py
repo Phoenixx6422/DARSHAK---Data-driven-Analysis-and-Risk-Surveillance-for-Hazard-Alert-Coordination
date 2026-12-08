@@ -876,6 +876,13 @@ def save_profile_message(payload: SupportMessagePayload):
     return {"status": "received", "id": msg_id}
 
 
+@app.get("/profile/messages")
+def list_profile_messages(limit: int = 50):
+    """List submitted support/feedback messages from SQLite."""
+    items = storage_manager.get_support_messages(limit=limit)
+    return {"count": len(items), "items": items}
+
+
 class AuthSessionPayload(BaseModel):
     name: str
     phone: str

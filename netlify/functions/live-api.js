@@ -171,13 +171,14 @@ const cache = {
   aqi: { ts: 0, data: null }
 };
 const memoryProfiles = new Map();
+const memoryFeedbacks = [];
 
 function resolveUserKey(qs, body) {
   const raw = (qs && qs.userKey) || (body && (body.userKey || body.email || body.phone)) || "default";
   return String(raw).trim().toLowerCase().replace(/[^a-z0-9._@-]+/g, "_") || "default";
 }
 
-function getCloudProfileStore(event) {
+function getCloudStore(event, storeName) {
   if (!netlifyBlobs) return null;
   try {
     if (typeof netlifyBlobs.connectLambda === "function" && event && event.blobs) {
@@ -185,16 +186,16 @@ function getCloudProfileStore(event) {
     }
     if (typeof netlifyBlobs.getStore === "function") {
       // connectLambda does not configure uncachedEdgeURL, so strong consistency throws BlobsConsistencyError.
-      return netlifyBlobs.getStore("darshak-cloud-profiles");
+      return netlifyBlobs.getStore(storeName);
     }
   } catch (err) {
-    console.warn("Netlify Blobs init warning:", err && err.message ? err.message : err);
+    console.warn(`Netlify Blobs init warning (${storeName}):`, err && err.message ? err.message : err);
   }
   return null;
 }
 
 async function readCloudProfile(event, userKey) {
-  const store = getCloudProfileStore(event);
+  const store = getCloudStore(event, "darshak-cloud-profiles");
   if (store) {
     try {
       const saved = await store.get("profile_" + userKey, { type: "json" });
@@ -223,7 +224,7 @@ async function writeCloudProfile(event, userKey, updates) {
     cloud_persisted: true
   };
   memoryProfiles.set(userKey, nextProfile);
-  const store = getCloudProfileStore(event);
+  const store = getCloudStore(event, "darshak-cloud-profiles");
   let provider = "memory-fallback";
   if (store) {
     try {
@@ -234,6 +235,60 @@ async function writeCloudProfile(event, userKey, updates) {
     }
   }
   return { ...nextProfile, cloud_provider: provider };
+}
+
+async function saveCloudFeedback(event, body) {
+  const message = String((body && body.message) || "").trim().slice(0, 1000);
+  const tsMs = Date.now();
+  const suffix = Math.random().toString(36).slice(2, 8);
+  const id = `feedback_${tsMs}_${suffix}`;
+  const entry = {
+    id,
+    timestamp: new Date(tsMs).toISOString(),
+    sender_name: String((body && (body.sender_name || body.name)) || "DARSHAK User").trim().slice(0, 120),
+    email: String((body && body.email) || "").trim().slice(0, 160),
+    userKey: String((body && body.userKey) || "").trim().toLowerCase().slice(0, 120),
+    message,
+    cloud_persisted: true
+  };
+  memoryFeedbacks.unshift(entry);
+  if (memoryFeedbacks.length > 200) memoryFeedbacks.length = 200;
+
+  const store = getCloudStore(event, "darshak-cloud-feedback");
+  let provider = "memory-fallback";
+  if (store) {
+    try {
+      await store.setJSON(id, entry);
+      provider = "netlify-blobs";
+    } catch (err) {
+      console.warn("Netlify Blobs feedback write error:", err && err.message ? err.message : err);
+    }
+  }
+  return { status: "received", id, entry: { ...entry, cloud_provider: provider }, cloud_provider: provider };
+}
+
+async function listCloudFeedbacks(event, limit = 50) {
+  const clamped = Math.max(1, Math.min(200, Number(limit) || 50));
+  const store = getCloudStore(event, "darshak-cloud-feedback");
+  if (store && typeof store.list === "function") {
+    try {
+      const listing = await store.list({ prefix: "feedback_" });
+      const blobs = Array.isArray(listing && listing.blobs) ? listing.blobs : [];
+      const sortedKeys = blobs
+        .map(b => b.key)
+        .filter(Boolean)
+        .sort((a, b) => b.localeCompare(a))
+        .slice(0, clamped);
+      const items = (await Promise.all(
+        sortedKeys.map(k => store.get(k, { type: "json" }).catch(() => null))
+      )).filter(Boolean);
+      return { count: items.length, items, cloud_provider: "netlify-blobs" };
+    } catch (err) {
+      console.warn("Netlify Blobs feedback list error:", err && err.message ? err.message : err);
+    }
+  }
+  const items = memoryFeedbacks.slice(0, clamped);
+  return { count: items.length, items, cloud_provider: store ? "netlify-blobs" : "memory-fallback" };
 }
 
 function degToCompass(deg) {
@@ -1430,7 +1485,10 @@ exports.handler = async (event) => {
   }
   if (pathname === "/profile/message" && event.httpMethod === "POST") {
     if (!String(body.message || "").trim()) return jsonResponse(400, { detail: "Message cannot be empty." });
-    return jsonResponse(200, { status: "received", id: Date.now() });
+    return jsonResponse(200, await saveCloudFeedback(event, body), { "Cache-Control": "no-store" });
+  }
+  if (pathname === "/profile/messages" && event.httpMethod === "GET") {
+    return jsonResponse(200, await listCloudFeedbacks(event, qs.limit), { "Cache-Control": "no-store" });
   }
   if (pathname === "/auth/session" && event.httpMethod === "POST") {
     const name = String(body.name || "").trim();

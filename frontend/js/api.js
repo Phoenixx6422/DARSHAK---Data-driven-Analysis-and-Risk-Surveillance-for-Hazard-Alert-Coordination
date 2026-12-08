@@ -725,9 +725,15 @@ async function saveProfile(data) {
 
 async function sendSupportMessage(message, senderName = "") {
   if (!USE_MOCK) {
+    const session = getSession();
     return requestApi("/profile/message", {
       method: "POST",
-      body: JSON.stringify({ message, sender_name: senderName })
+      body: JSON.stringify({
+        message,
+        sender_name: senderName || (session && session.name) || "",
+        email: (session && session.email) || "",
+        userKey: getProfileUserKey()
+      })
     });
   }
   return { status: "received", mode: "demo" };

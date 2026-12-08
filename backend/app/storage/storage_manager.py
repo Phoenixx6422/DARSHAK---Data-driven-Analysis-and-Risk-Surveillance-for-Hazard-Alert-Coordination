@@ -143,6 +143,22 @@ class StorageManager:
             conn.commit()
             return cursor.lastrowid
 
+    def get_support_messages(self, limit: int = 50) -> List[Dict[str, Any]]:
+        clamped = max(1, min(200, int(limit or 50)))
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("""
+                SELECT id, timestamp, sender_name, message
+                FROM support_messages
+                ORDER BY id DESC
+                LIMIT ?
+            """, (clamped,))
+            rows = cursor.fetchall()
+            return [
+                {"id": r[0], "timestamp": r[1], "sender_name": r[2], "message": r[3]}
+                for r in rows
+            ]
+
     def save_simulation(self, record: Dict[str, Any]) -> int:
         ts = datetime.now(timezone.utc).isoformat()
         loc = record.get("location", {})
