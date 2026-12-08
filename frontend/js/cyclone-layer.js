@@ -10,7 +10,7 @@
  * not every point. The wide translucent line along the coast is the landfall window.
  */
 
-const cycloneColors = { observed: "#b3243a", path: "#df4851", window: "#f18a35", surge: "#4b9ce7" };
+const cycloneColors = { observed: "#ff3b5c", path: "#fbbf24", window: "#fb923c", surge: "#38bdf8" };
 
 /** Bounds containing every point of the track, used to frame the map. */
 function cycloneBounds(track) {

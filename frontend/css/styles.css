@@ -1559,3 +1559,5 @@ html[data-theme="dark"] #sim-result-container div[style*="background: #ffffff"] 
   box-shadow: 0 3px 10px rgba(15, 23, 42, 0.28);
   white-space: nowrap;
 }
+
+.mini-map-slot .mini-map { cursor: pointer; }

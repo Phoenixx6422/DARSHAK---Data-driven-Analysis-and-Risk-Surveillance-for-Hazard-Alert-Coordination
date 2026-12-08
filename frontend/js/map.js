@@ -9,12 +9,12 @@
     { name: "Pressure", label: "Pressure", icon: "gauge" }
   ];
   const severityColors = {
-    Safe: "#16a34a",
-    Low: "#42b77b",
-    Moderate: "#eab308",
-    High: "#f97316",
-    "Highly Sensitive": "#dc2626",
-    Critical: "#dc2626"
+    Safe: "#22c55e",
+    Low: "#22c55e",
+    Moderate: "#facc15",
+    High: "#fb923c",
+    "Highly Sensitive": "#ef4444",
+    Critical: "#ef4444"
   };
   const nonMetricKeys = ["lastUpdated", "timeline", "note"];
   let map;
@@ -32,10 +32,11 @@
   let searchMarker;
   let clickMarker;
   let indiaStateLayer;
+  let indiaOutlineLayer;
   let tectonicLayer = null;
   let tectonicVisible = false;
   let tectonicInControl = false;
-  let satelliteMode = false;
+  let satelliteMode = true;
   let grayBaseLayer = null;
   let grayLabelsLayer = null;
   let satelliteBaseLayer = null;
@@ -74,10 +75,10 @@
   function createHeatLayer(weights, redGreenScale = false) {
     if (!L.heatLayer) return null;
     return L.heatLayer(weights, {
-      radius: 40, blur: 30, maxZoom: 8, minOpacity: 0.34,
+      radius: 36, blur: 26, maxZoom: 8, minOpacity: 0.22,
       gradient: redGreenScale
-        ? { 0.15: "#16a34a", 0.4: "#eab308", 0.68: "#f97316", 1.0: "#dc2626" }
-        : { 0.2: "#44b779", 0.45: "#e8c841", 0.68: "#f18b37", 1: "#df4849" }
+        ? { 0.15: "#22c55e", 0.4: "#facc15", 0.68: "#fb923c", 1.0: "#ef4444" }
+        : { 0.2: "#22c55e", 0.45: "#facc15", 0.68: "#fb923c", 1: "#ef4444" }
     });
   }
 
@@ -97,7 +98,42 @@
   function addCyclone(group, detailed) {
     const simHasCyclone = Boolean(activeSim && activeSim.inputs && Number(activeSim.inputs.wind_speed_kmh) >= 60);
     const liveHasCyclone = Boolean(track && track.active && track.current);
-    if (!simHasCyclone && !liveHasCyclone) return;
+    if (!simHasCyclone && !liveHasCyclone) {
+      if (detailed) {
+        const oceanStations = [
+          { name: "Bay of Bengal Buoy (North)", lat: 18.4, lng: 88.2 },
+          { name: "Odisha Coastal Watch", lat: 20.2, lng: 86.8 },
+          { name: "Andhra Coastal Watch", lat: 16.8, lng: 82.25 },
+          { name: "Port Blair / Andaman Sea", lat: 11.62, lng: 92.73 },
+          { name: "Arabian Sea ? Konkan Watch", lat: 17.5, lng: 71.8 },
+          { name: "Gujarat Coast Watch", lat: 21.1, lng: 69.2 }
+        ];
+        oceanStations.forEach(st => {
+          const match = zones.find(z => Math.hypot(z.lat - st.lat, z.lng - st.lng) < 2.5);
+          const lw = (match && match.live_weather) || {};
+          const windTxt = lw.windSpeed || "14 km/h";
+          const presTxt = lw.pressure || "1012 hPa";
+          L.circle([st.lat, st.lng], {
+            radius: 135000,
+            color: "#38bdf8",
+            weight: 1.8,
+            opacity: 0.78,
+            dashArray: "6 5",
+            fillColor: "#0ea5e9",
+            fillOpacity: 0.12
+          }).bindTooltip(
+            `<strong>${escapeLocalHtml(st.name)}</strong><br>Wind: ${escapeLocalHtml(windTxt)} · Pressure: ${escapeLocalHtml(presTxt)}<br><span style="color:#22c55e;">Normal Maritime Watch</span>`,
+            { sticky: true, direction: "top", className: "glass-stat-tooltip" }
+          ).bindPopup(
+            `<div class="zone-popup"><strong>${escapeLocalHtml(st.name)}</strong><span>Wind: ${escapeLocalHtml(windTxt)} ? Pressure: ${escapeLocalHtml(presTxt)}</span><br><span>No active cyclonic storm</span></div>`
+          ).addTo(group);
+          L.circleMarker([st.lat, st.lng], {
+            radius: 6, color: "#ffffff", weight: 2, fillColor: "#38bdf8", fillOpacity: 0.95
+          }).addTo(group);
+        });
+      }
+      return;
+    }
 
     if (liveHasCyclone && track.landfall && typeof addCycloneTrack === "function") {
       addCycloneTrack(group, track);
@@ -227,12 +263,22 @@
 
     list.forEach(z => {
       const c = z.color || redGreenColor(z.flood_risk_score);
+      const riskVal = Number(z.flood_risk_score || 0);
       L.circle([z.lat, z.lng], {
-        radius: 75000 + Number(z.flood_risk_score || 0) * 600,
+        radius: 70000 + riskVal * 550,
+        color: "#ffffff",
+        opacity: 0.55,
+        fillColor: c,
+        weight: 1.5,
+        fillOpacity: 0.24
+      }).addTo(group);
+
+      L.circle([z.lat, z.lng], {
+        radius: 52000 + riskVal * 380,
         color: c,
         fillColor: c,
-        weight: 2,
-        fillOpacity: 0.28
+        weight: 2.4,
+        fillOpacity: 0.22
       }).bindPopup(
         `<div class="zone-popup"><strong>${escapeLocalHtml(z.name)}</strong>` +
         `<span>Flood Risk: <b>${escapeLocalHtml(z.flood_risk_score)}% (${escapeLocalHtml(z.level)})</b></span><br>` +
@@ -240,10 +286,15 @@
         `<span>24h Rainfall: ${escapeLocalHtml(z.rainfall_24h_mm)} mm</span></div>`
       ).addTo(group);
 
-      L.circleMarker([z.lat, z.lng], {
-        radius: 7, color: "#fff", weight: 2, fillColor: c, fillOpacity: 0.95
+      L.marker([z.lat, z.lng], {
+        icon: L.divIcon({
+          className: "aqi-badge-wrap",
+          iconSize: [58, 22],
+          iconAnchor: [29, 11],
+          html: `<span class="aqi-badge-pin" style="background:${escapeLocalHtml(c)};">${Math.round(riskVal)}% Flood</span>`
+        })
       }).bindTooltip(
-        `<strong>${escapeLocalHtml(z.name)}</strong><br>Flood Risk: <b>${escapeLocalHtml(z.flood_risk_score)}%</b> (${escapeLocalHtml(z.level)})<br>Discharge: ${escapeLocalHtml(z.river_discharge_m3s)} m³/s`,
+        `<strong>${escapeLocalHtml(z.name)}</strong><br>Flood Risk: <b>${escapeLocalHtml(z.flood_risk_score)}%</b> (${escapeLocalHtml(z.level)})<br>Discharge: ${escapeLocalHtml(z.river_discharge_m3s)} m³/s · Rain: ${escapeLocalHtml(z.rainfall_24h_mm)} mm`,
         { sticky: true, direction: "top", className: "glass-stat-tooltip" }
       ).bindPopup(
         `<div class="zone-popup"><strong>${escapeLocalHtml(z.name)}</strong><span>Flood Risk: ${escapeLocalHtml(z.flood_risk_score)}% · ${escapeLocalHtml(z.level)}</span></div>`
@@ -442,7 +493,16 @@
       }
     }
     if (indiaStateLayer && typeof indiaStateLayer.setStyle === "function") {
-      indiaStateLayer.setStyle({ fillOpacity: satelliteMode ? 0.02 : 0.12 });
+      indiaStateLayer.setStyle({
+        color: satelliteMode ? "rgba(226, 232, 240, 0.52)" : "#7c9bac",
+        fillOpacity: satelliteMode ? 0.01 : 0.12
+      });
+    }
+    if (indiaOutlineLayer && typeof indiaOutlineLayer.setStyle === "function") {
+      indiaOutlineLayer.setStyle({
+        color: satelliteMode ? "#38bdf8" : "#174765",
+        fillOpacity: satelliteMode ? 0.0 : 0.08
+      });
     }
     const satBtn = document.getElementById("toggle-satellite-btn");
     if (satBtn) {
@@ -1042,11 +1102,11 @@
         const name = String((feature.properties && (feature.properties.shapeName || feature.properties.NAME_1)) || "").toLowerCase();
         const northernTerritory = name.includes("jammu") || name.includes("ladakh");
         return {
-          color: northernTerritory ? "#355d78" : "#7c9bac",
-          weight: northernTerritory ? 1.7 : 0.8,
+          color: satelliteMode ? (northernTerritory ? "#7dd3fc" : "rgba(226, 232, 240, 0.52)") : (northernTerritory ? "#355d78" : "#7c9bac"),
+          weight: northernTerritory ? 1.7 : 0.85,
           opacity: 0.92,
           fillColor: "#e5f0f3",
-          fillOpacity: 0.12
+          fillOpacity: satelliteMode ? 0.01 : 0.12
         };
       },
       onEachFeature: (feature, layer) => {
@@ -1057,8 +1117,15 @@
     if (mapLayerControl) mapLayerControl.addOverlay(indiaStateLayer, "States & Union Territories");
     const outlineLayer = L.geoJSON(outline, {
       pane: "indiaBoundaryOutline",
-      style: { color: "#174765", weight: 2.8, opacity: 0.98, fillColor: "#b9d1da", fillOpacity: 0.08 }
+      style: {
+        color: satelliteMode ? "#38bdf8" : "#174765",
+        weight: 2.6,
+        opacity: 0.98,
+        fillColor: "#b9d1da",
+        fillOpacity: satelliteMode ? 0.0 : 0.08
+      }
     }).addTo(map);
+    indiaOutlineLayer = outlineLayer;
     if (!locationWasSearched && !track) map.fitBounds(outlineLayer.getBounds(), { padding: [20, 20], maxZoom: 5 });
   }
 
@@ -1112,19 +1179,20 @@
     grayBaseLayer = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
       maxZoom: 16,
       attribution: "Tiles &copy; Esri — Sources: Esri, HERE, Garmin, FAO, NOAA, USGS, EPA, NPS"
-    }).addTo(map);
+    });
     grayLabelsLayer = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}", {
       maxZoom: 16,
       attribution: "Labels &copy; Esri"
-    }).addTo(map);
+    });
     satelliteBaseLayer = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
       maxZoom: 18,
       attribution: "Satellite &copy; Esri, Maxar, Earthstar Geographics, GIS User Community"
-    });
+    }).addTo(map);
     satelliteLabelsLayer = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", {
       maxZoom: 18,
       attribution: "Labels &copy; Esri"
-    });
+    }).addTo(map);
+    if (mapEl) mapEl.classList.add("is-satellite-active");
 
     map.attributionControl.addAttribution('India boundaries &copy; <a href="https://www.geoboundaries.org/">geoBoundaries</a> / DataMeet (CC BY 2.5 IN)');
     map.attributionControl.addAttribution('Place search &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>');
@@ -1187,6 +1255,7 @@
     if (satelliteBtn) {
       satelliteBtn.addEventListener("click", () => setSatelliteMode(!satelliteMode));
     }
+    setSatelliteMode(true, true);
     if (typeof map.on === "function") {
       map.on("click", async e => {
         if (!e || !e.latlng) return;

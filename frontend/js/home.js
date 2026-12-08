@@ -663,23 +663,29 @@ function initializeMiniMap(initialProfile) {
   const miniStreet = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
     maxZoom: 16,
     attribution: "Tiles &copy; Esri"
-  }).addTo(map);
+  });
   const miniStreetLabels = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}", {
     maxZoom: 16,
     attribution: "Labels &copy; Esri"
-  }).addTo(map);
+  });
   const miniSat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
     maxZoom: 18,
     attribution: "Satellite &copy; Esri, Maxar"
-  });
+  }).addTo(map);
   const miniSatLabels = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", {
     maxZoom: 18,
     attribution: "Labels &copy; Esri"
-  });
+  }).addTo(map);
   const miniSatBtn = document.getElementById("mini-map-satellite-btn");
-  let miniSatActive = false;
+  let miniSatActive = true;
+  let miniBoundariesLayer = null;
+  let miniOutlineLayer = null;
+  container.classList.add("is-satellite-active");
   if (miniSatBtn) {
-    miniSatBtn.addEventListener("click", () => {
+    miniSatBtn.classList.add("is-active");
+    miniSatBtn.setAttribute("aria-pressed", "true");
+    miniSatBtn.addEventListener("click", ev => {
+      ev.stopPropagation();
       miniSatActive = !miniSatActive;
       if (miniSatActive) {
         map.removeLayer(miniStreet);
@@ -692,8 +698,19 @@ function initializeMiniMap(initialProfile) {
         miniStreet.addTo(map);
         miniStreetLabels.addTo(map);
       }
-      const miniContainer = document.getElementById("mini-map");
-      if (miniContainer) miniContainer.classList.toggle("is-satellite-active", miniSatActive);
+      container.classList.toggle("is-satellite-active", miniSatActive);
+      if (miniBoundariesLayer && typeof miniBoundariesLayer.setStyle === "function") {
+        miniBoundariesLayer.setStyle({
+          color: miniSatActive ? "rgba(226, 232, 240, 0.55)" : "#7c9bac",
+          fillOpacity: miniSatActive ? 0.01 : 0.12
+        });
+      }
+      if (miniOutlineLayer && typeof miniOutlineLayer.setStyle === "function") {
+        miniOutlineLayer.setStyle({
+          color: miniSatActive ? "#38bdf8" : "#174765",
+          fillOpacity: miniSatActive ? 0.0 : 0.08
+        });
+      }
       miniSatBtn.classList.toggle("is-active", miniSatActive);
       miniSatBtn.setAttribute("aria-pressed", String(miniSatActive));
     });
@@ -730,24 +747,31 @@ function initializeMiniMap(initialProfile) {
   }
   window.__darshakMiniOutlineSetter = (bounds) => { outlineBounds = bounds; };
   Promise.all([getIndiaBoundaries(), getIndiaOutline()]).then(([boundaries, outline]) => {
-    L.geoJSON(boundaries, {
+    miniBoundariesLayer = L.geoJSON(boundaries, {
       pane: "indiaBoundaries",
       style: feature => {
         const name = String((feature.properties && (feature.properties.shapeName || feature.properties.NAME_1)) || "").toLowerCase();
         const northernTerritory = name.includes("jammu") || name.includes("ladakh");
         return {
-          color: northernTerritory ? "#355d78" : "#7c9bac",
-          weight: northernTerritory ? 1.7 : 0.8,
+          color: miniSatActive ? (northernTerritory ? "#7dd3fc" : "rgba(226, 232, 240, 0.55)") : (northernTerritory ? "#355d78" : "#7c9bac"),
+          weight: northernTerritory ? 1.7 : 0.85,
           opacity: 0.92,
           fillColor: "#e5f0f3",
-          fillOpacity: 0.12
+          fillOpacity: miniSatActive ? 0.01 : 0.12
         };
       }
     }).addTo(map);
     const outlineLayer = L.geoJSON(outline, {
       pane: "indiaBoundaryOutline",
-      style: { color: "#174765", weight: 2.8, opacity: 0.98, fillColor: "#b9d1da", fillOpacity: 0.08 }
+      style: {
+        color: miniSatActive ? "#38bdf8" : "#174765",
+        weight: 2.6,
+        opacity: 0.98,
+        fillColor: "#b9d1da",
+        fillOpacity: miniSatActive ? 0.0 : 0.08
+      }
     }).addTo(map);
+    miniOutlineLayer = outlineLayer;
     if (window.__darshakMiniOutlineSetter) window.__darshakMiniOutlineSetter(outlineLayer.getBounds());
     if (window.__darshakMiniOutlineSetter) window.__darshakMiniOutlineSetter(outlineLayer.getBounds());
     if (!document.body.classList.contains("intro-map-active")) {
@@ -760,8 +784,8 @@ function initializeMiniMap(initialProfile) {
       const zones = zoneTask.value.zones || [];
       if (L.heatLayer) {
         L.heatLayer(zones.map(zone => [zone.lat, zone.lng, zone.weight]), {
-          radius: 32, blur: 25, maxZoom: 7, minOpacity: 0.3,
-          gradient: { 0.2: "#45b878", 0.45: "#e5ca39", 0.68: "#f18c37", 1: "#dc4148" }
+          radius: 32, blur: 24, maxZoom: 7, minOpacity: 0.22,
+          gradient: { 0.2: "#22c55e", 0.45: "#facc15", 0.68: "#fb923c", 1: "#ef4444" }
         }).addTo(map);
       }
     }
@@ -793,15 +817,30 @@ function initializeMiniMap(initialProfile) {
   if (initialProfile) setUserLocation(initialProfile);
 
   const fullMapLink = document.getElementById("mini-map-full-link");
-  if (fullMapLink) {
-    fullMapLink.addEventListener("click", ev => {
-      if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+  function openFullMapPage(ev) {
+    if (ev && (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey)) return;
+    if (ev) {
       ev.preventDefault();
       ev.stopPropagation();
-      const target = fullMapLink.getAttribute("href") || "map.html";
-      window.location.href = target;
+    }
+    const target = (fullMapLink && fullMapLink.getAttribute("href")) || "map.html";
+    window.location.href = target;
+  }
+  if (fullMapLink) {
+    fullMapLink.addEventListener("click", openFullMapPage);
+  }
+  if (typeof map.on === "function") {
+    map.on("click", () => {
+      if (!document.body.classList.contains("intro-map-active")) {
+        openFullMapPage();
+      }
     });
   }
+  container.addEventListener("click", ev => {
+    if (document.body.classList.contains("intro-map-active")) return;
+    if (ev.target && ev.target.closest(".leaflet-control-container")) return;
+    openFullMapPage(ev);
+  });
 
   return { setUserLocation, invalidateAndFit, zoomOutToIndia, map };
 }
