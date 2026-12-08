@@ -1455,7 +1455,21 @@
         }, { passive: true });
       }
     }
-    window.setTimeout(() => map.invalidateSize({ animate: false }), 60);
+    const toolbarEl = document.querySelector(".map-toolbar");
+    function syncMapToolbarOffsets() {
+      if (!toolbarEl || !document.documentElement) return;
+      const rect = toolbarEl.getBoundingClientRect();
+      if (rect && rect.bottom > 0) {
+        document.documentElement.style.setProperty("--map-controls-top", `${Math.round(rect.bottom + 10)}px`);
+      }
+    }
+    syncMapToolbarOffsets();
+    if ("ResizeObserver" in window && toolbarEl) {
+      new ResizeObserver(() => syncMapToolbarOffsets()).observe(toolbarEl);
+    }
+    window.addEventListener("resize", syncMapToolbarOffsets);
+
+    window.setTimeout(() => { map.invalidateSize({ animate: false }); syncMapToolbarOffsets(); }, 60);
     setSatelliteMode(true, true);
     if (typeof map.on === "function") {
       map.on("click", async e => {

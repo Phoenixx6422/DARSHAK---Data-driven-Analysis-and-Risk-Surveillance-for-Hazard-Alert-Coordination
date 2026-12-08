@@ -1749,6 +1749,23 @@ html[data-theme="dark"] .map-dock-title strong,
 html[data-theme="dark"] .location-prompt-card strong { color: #f1f5f9; }
 html[data-theme="dark"] .location-prompt-card .subheading { color: #94a3b8; }
 
+#toggle-satellite-btn:not(.is-active),
+#mini-map-satellite-btn:not(.is-active) {
+  color: #1e293b !important;
+}
+html[data-theme="dark"] #toggle-satellite-btn:not(.is-active),
+html[data-theme="dark"] #mini-map-satellite-btn:not(.is-active) {
+  color: #f1f5f9 !important;
+}
+#toggle-satellite-btn.is-active,
+#mini-map-satellite-btn.is-active,
+.bubble-pill.is-satellite.is-active {
+  background: linear-gradient(135deg, #0284c7 0%, #0e7490 100%) !important;
+  color: #ffffff !important;
+  border-color: rgba(14, 165, 233, 0.85) !important;
+  box-shadow: 0 6px 16px rgba(2, 132, 199, 0.32) !important;
+}
+
 /* Full-screen background map + floating glass windows (Google Earth / Maps style) */
 body[data-page="map"] {
   min-height: 100vh;
@@ -1835,18 +1852,24 @@ html[data-theme="dark"] body[data-page="map"] .map-toolbar {
   border-color: rgba(148, 163, 184, 0.28);
   color: #f1f5f9;
 }
+body[data-page="map"] .map-toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
 body[data-page="map"] #map-floating-bubble {
   position: fixed;
-  top: 146px;
+  top: var(--map-controls-top, 168px);
   left: calc(50% + 104px);
   transform: translateX(-50%);
-  max-width: calc(100vw - 420px);
+  max-width: calc(100vw - 320px);
   z-index: 955;
   pointer-events: auto;
 }
 body[data-page="map"] #map-layer-label {
   position: fixed;
-  top: 148px !important;
+  top: calc(var(--map-controls-top, 168px) + 52px) !important;
   left: 222px;
   z-index: 950;
   border-radius: 999px;
@@ -1854,7 +1877,7 @@ body[data-page="map"] #map-layer-label {
 }
 body[data-page="map"] #map-legend {
   position: fixed;
-  top: 188px;
+  top: calc(var(--map-controls-top, 168px) + 92px);
   left: 222px;
   bottom: auto;
   transform: none;
@@ -1864,7 +1887,7 @@ body[data-page="map"] #map-legend {
   pointer-events: auto;
 }
 body[data-page="map"] .leaflet-top.leaflet-right {
-  top: 146px;
+  top: var(--map-controls-top, 168px);
   right: 14px;
 }
 body[data-page="map"] .leaflet-bottom.leaflet-right {
@@ -1970,12 +1993,12 @@ body[data-page="map"] #map-error {
   }
   body[data-page="map"] #map-floating-bubble {
     left: 50%;
-    top: 158px;
+    top: var(--map-controls-top, 180px);
     max-width: calc(100vw - 24px);
   }
   body[data-page="map"] #map-layer-label {
     left: 12px;
-    top: 210px !important;
+    top: calc(var(--map-controls-top, 180px) + 52px) !important;
   }
   body[data-page="map"] #map-legend {
     display: none;
@@ -1986,7 +2009,7 @@ body[data-page="map"] #map-error {
     bottom: 10px;
   }
   body[data-page="map"] .leaflet-top.leaflet-right {
-    top: 208px;
+    top: calc(var(--map-controls-top, 180px) + 52px);
     right: 10px;
   }
 }
