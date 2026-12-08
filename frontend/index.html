@@ -83,7 +83,7 @@
           <div class="card-heading">
             <div class="heading-icon icon-mint"><i data-lucide="shield-check"></i></div>
             <div><p class="eyebrow">COMMUNITY SAFETY</p><h2>Safety Score</h2></div>
-            <button class="icon-button" aria-label="Safety score information" title="Model-based estimate"><i data-lucide="info"></i></button>
+            <button type="button" id="home-safety-info-btn" class="icon-button" aria-label="Safety score formula and calculation" title="View SafetyScore formula & calculation"><i data-lucide="info"></i></button>
           </div>
           <div class="score-row">
             <div class="score-value"><strong id="safety-score">72</strong><span>/ 100</span></div>
@@ -271,7 +271,7 @@
                 <p id="sim-result-threat" style="margin: 0; font-size: 0.85rem; color: #64748b;">Dominant Hazard</p>
               </div>
               <div style="text-align: right;">
-                <div style="font-size: 0.82rem; color: #64748b; font-weight: 600; text-transform: uppercase;">Simulated SafetyScore</div>
+                <div style="font-size: 0.82rem; color: #64748b; font-weight: 600; text-transform: uppercase; display: inline-flex; align-items: center; gap: 6px;">Simulated SafetyScore <button type="button" id="sim-safety-info-btn" class="score-info-chip" aria-label="Simulated SafetyScore formula" title="See formula & calculation">i</button></div>
                 <div style="font-size: 2.2rem; font-weight: 800; color: #0f172a;"><span id="sim-result-score">28</span><span style="font-size: 1.1rem; color: #94a3b8; font-weight: 600;">/100</span></div>
               </div>
             </div>

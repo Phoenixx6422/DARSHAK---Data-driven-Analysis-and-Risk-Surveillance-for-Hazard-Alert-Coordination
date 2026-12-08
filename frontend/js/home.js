@@ -63,10 +63,45 @@ function mountHeroCyclone() {
 }
 
 let miniMapApi = null;
+let currentHomeScoreContext = {
+  mode: "live",
+  location: "Your Area",
+  score: 72,
+  level: "Moderate",
+  rainfallMm: 0,
+  windKmh: 12,
+  pressureHpa: 1012,
+  condition: "Clear"
+};
 
 async function initializeHome() {
   const content = document.querySelector(".home-content");
   content.setAttribute("aria-busy", "true");
+
+  const homeInfoBtn = document.getElementById("home-safety-info-btn");
+  if (homeInfoBtn && !homeInfoBtn.dataset.boundSafetyInfo) {
+    homeInfoBtn.dataset.boundSafetyInfo = "1";
+    homeInfoBtn.addEventListener("click", () => {
+      if (typeof window.darshakShowSafetyFormula === "function") {
+        window.darshakShowSafetyFormula(currentHomeScoreContext);
+      }
+    });
+  }
+  const simInfoBtn = document.getElementById("sim-safety-info-btn");
+  if (simInfoBtn && !simInfoBtn.dataset.boundSafetyInfo) {
+    simInfoBtn.dataset.boundSafetyInfo = "1";
+    simInfoBtn.addEventListener("click", () => {
+      const simObj = lastSimulationResult || (typeof getActiveSimulation === "function" ? getActiveSimulation() : null);
+      if (!simObj || typeof window.darshakShowSafetyFormula !== "function") return;
+      window.darshakShowSafetyFormula({
+        mode: "simulation",
+        location: (simObj.location && simObj.location.name) || "Simulated Area",
+        score: simObj.safety_score,
+        level: simObj.risk_level,
+        hazardScores: simObj.hazard_scores || {}
+      });
+    });
+  }
 
   const savedLoc = typeof getSavedLocation === "function" ? getSavedLocation() : null;
   const initialLat = savedLoc ? savedLoc.lat : 21.2;
@@ -171,6 +206,17 @@ async function initializeHome() {
 
   if (finalScoreRes.status === "fulfilled" && finalScoreRes.value) {
     const { score, level } = finalScoreRes.value;
+    const wVal = (finalWeatherRes.status === "fulfilled" && finalWeatherRes.value) || finalScoreRes.value.live_weather || {};
+    currentHomeScoreContext = {
+      mode: "live",
+      location: resolvedHomeLabel || finalScoreRes.value.name || "Your Area",
+      score: Math.round(Number(score) || 0),
+      level: level || "Moderate",
+      rainfallMm: parseFloat(wVal.daily_rain_mm ?? wVal.rainfall) || 0,
+      windKmh: parseFloat(wVal.raw_wind_kmh ?? wVal.windSpeed) || 12,
+      pressureHpa: parseFloat(wVal.raw_pressure_hpa ?? wVal.pressure) || 1012,
+      condition: wVal.condition || "Clear"
+    };
     const clampedScore = Math.max(0, Math.min(100, Number(score) || 0));
     animateNumber(document.getElementById("safety-score"), clampedScore);
     const risk = document.getElementById("safety-risk");
@@ -257,6 +303,17 @@ async function updateHomeLocation(latitude, longitude, labelName) {
 
     if (scoreRes) {
       const { score, level } = scoreRes;
+      const wObj = weatherRes || scoreRes.live_weather || {};
+      currentHomeScoreContext = {
+        mode: "live",
+        location: resolvedName,
+        score: Math.round(Number(score) || 0),
+        level: level || "Moderate",
+        rainfallMm: parseFloat(wObj.daily_rain_mm ?? wObj.rainfall) || 0,
+        windKmh: parseFloat(wObj.raw_wind_kmh ?? wObj.windSpeed) || 12,
+        pressureHpa: parseFloat(wObj.raw_pressure_hpa ?? wObj.pressure) || 1012,
+        condition: wObj.condition || "Clear"
+      };
       document.getElementById("safety-score").textContent = Math.round(score);
       const risk = document.getElementById("safety-risk");
       risk.textContent = `${level} risk`;
@@ -618,6 +675,13 @@ function displaySimulationResult(result) {
 }
 
 function applySimulationToDashboard(result) {
+  currentHomeScoreContext = {
+    mode: "simulation",
+    location: (result.location && result.location.name) || "Simulated Target",
+    score: Math.round(result.safety_score),
+    level: result.risk_level,
+    hazardScores: result.hazard_scores || {}
+  };
   document.getElementById("safety-score").textContent = Math.round(result.safety_score);
   const riskBadge = document.getElementById("safety-risk");
   riskBadge.textContent = `${result.risk_level} risk`;

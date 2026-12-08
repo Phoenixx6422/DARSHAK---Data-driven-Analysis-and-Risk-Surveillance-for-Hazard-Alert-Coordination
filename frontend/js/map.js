@@ -82,16 +82,101 @@
     });
   }
 
+  function scoreInfoChipHtml(infoObj) {
+    const encoded = escapeLocalHtml(JSON.stringify(infoObj));
+    return `<button type="button" class="score-info-chip" data-safety-info="${encoded}" title="See SafetyScore formula & calculation" aria-label="SafetyScore formula">i</button>`;
+  }
+
+  function pointToSegmentKm(lat, lng, aLat, aLng, bLat, bLng) {
+    const steps = 6;
+    let best = haversineKm(lat, lng, aLat, aLng);
+    for (let i = 1; i <= steps; i++) {
+      const t = i / steps;
+      const pLat = aLat + (bLat - aLat) * t;
+      const pLng = aLng + (bLng - aLng) * t;
+      best = Math.min(best, haversineKm(lat, lng, pLat, pLng));
+    }
+    return best;
+  }
+
+  function computeSpatialSimulatedScore(lat, lng, baseScoreObj, placeLabel) {
+    if (!activeSim) return null;
+    const eyeLat = Number((activeSim.location && activeSim.location.latitude) ?? 16.216);
+    const eyeLng = Number((activeSim.location && activeSim.location.longitude) ?? 77.3566);
+    let effDistKm = haversineKm(lat, lng, eyeLat, eyeLng);
+    const wps = activeSim.expected_path && Array.isArray(activeSim.expected_path.waypoints)
+      ? activeSim.expected_path.waypoints
+      : [];
+    for (let i = 0; i < wps.length - 1; i++) {
+      const dSeg = pointToSegmentKm(lat, lng, wps[i].lat, wps[i].lng, wps[i + 1].lat, wps[i + 1].lng);
+      effDistKm = Math.min(effDistKm, dSeg * 1.08);
+    }
+    const hazard = String((activeSim.expected_path && activeSim.expected_path.hazard) || activeSim.dominant_hazard || "cyclone");
+    const scaleKm = hazard === "cyclone" ? 260 : (hazard === "heatwave" ? 240 : (hazard === "flood" ? 165 : 85));
+    const impact = Math.max(0.05, Math.exp(-Math.pow(effDistKm / scaleKm, 1.65)));
+    const baseScore = baseScoreObj && Number.isFinite(Number(baseScoreObj.score)) ? Number(baseScoreObj.score) : 88;
+    const baseRisk = Math.max(0, 100 - baseScore);
+    const simPeak = Number(activeSim.combined_risk_score ?? (100 - Number(activeSim.safety_score || 50)));
+    const localRisk = Math.min(100, Math.max(baseRisk, simPeak * impact));
+    const simScore = Math.round(Math.max(0, Math.min(100, 100 - localRisk)));
+    const level = localRisk >= 75 ? "Critical" : (localRisk >= 50 ? "High" : (localRisk >= 25 ? "Moderate" : "Low"));
+    return {
+      isSimulated: true,
+      score: simScore,
+      level,
+      distKm: Math.round(effDistKm),
+      impactFactor: impact,
+      baselineRisk: baseRisk,
+      hazardScores: activeSim.hazard_scores || {},
+      location: placeLabel || `${lat.toFixed(2)}°N, ${lng.toFixed(2)}°E`
+    };
+  }
+
+  function buildSafetyFormulaPayload(scoreData, fallbackPlace) {
+    if (!scoreData) return {};
+    if (scoreData.isSimulated) {
+      return {
+        mode: "simulated-point",
+        location: scoreData.location || fallbackPlace || "Selected Point",
+        score: scoreData.score,
+        level: scoreData.level,
+        distKm: scoreData.distKm,
+        impactFactor: scoreData.impactFactor,
+        baselineRisk: scoreData.baselineRisk,
+        hazardScores: scoreData.hazardScores
+      };
+    }
+    const lw = scoreData.live_weather || {};
+    return {
+      mode: "live",
+      location: scoreData.name || fallbackPlace || "Selected Location",
+      score: scoreData.score,
+      level: scoreData.level,
+      rainfallMm: parseFloat(lw.daily_rain_mm ?? lw.rainfall) || 0,
+      windKmh: parseFloat(lw.raw_wind_kmh ?? lw.windSpeed) || 12,
+      pressureHpa: parseFloat(lw.raw_pressure_hpa ?? lw.pressure) || 1012,
+      condition: lw.condition || "Clear"
+    };
+  }
+
   function addZonePopups(group) {
     zones.forEach(zone => {
-      const color = severityColors[zone.level] || severityColors.Moderate;
+      const simEval = activeSim ? computeSpatialSimulatedScore(zone.lat, zone.lng, zone, zone.name) : null;
+      const dispScore = simEval ? simEval.score : zone.score;
+      const dispLevel = simEval ? simEval.level : zone.level;
+      const color = severityColors[dispLevel] || severityColors.Moderate;
+      const infoPayload = simEval
+        ? buildSafetyFormulaPayload(simEval, zone.name)
+        : buildSafetyFormulaPayload(zone, zone.name);
+      const chip = scoreInfoChipHtml(infoPayload);
+      const simNote = simEval ? `<br><span>Simulated impact (~${simEval.distKm} km from track)</span>` : "";
       L.circleMarker([zone.lat, zone.lng], {
-        radius: zone.level === "Critical" ? 9 : 7,
+        radius: dispLevel === "Critical" ? 9 : 7,
         color: "#fff", weight: 2, fillColor: color, fillOpacity: 0.93
       }).bindTooltip(
-        `<strong>${escapeLocalHtml(zone.name)}</strong><br>SafetyScore: <b>${escapeLocalHtml(zone.score)}/100</b> (${escapeLocalHtml(zone.level)})`,
+        `<strong>${escapeLocalHtml(zone.name)}</strong><br>${simEval ? "Simulated " : ""}SafetyScore: <b>${escapeLocalHtml(dispScore)}/100</b> (${escapeLocalHtml(dispLevel)})`,
         { sticky: true, direction: "top", className: "glass-stat-tooltip" }
-      ).bindPopup(`<div class="zone-popup"><strong>${escapeLocalHtml(zone.name)}</strong><span>SafetyScore: ${escapeLocalHtml(zone.score)} / 100</span><br><span>Risk level: ${escapeLocalHtml(zone.level)}</span></div>`).addTo(group);
+      ).bindPopup(`<div class="zone-popup"><strong>${escapeLocalHtml(zone.name)}</strong><span>${simEval ? "Simulated " : ""}SafetyScore: <b>${escapeLocalHtml(dispScore)} / 100</b> ${chip}</span><br><span>Risk level: ${escapeLocalHtml(dispLevel)}</span>${simNote}</div>`).addTo(group);
     });
   }
 
@@ -1136,12 +1221,18 @@
         searchMarker.setLatLng(point);
       }
       let scoreText = "";
+      let liveScore = null;
       try {
-        const score = await getSafetyScore(location.lat, location.lng);
-        if (score) {
-          scoreText = `<br><span>SafetyScore: ${escapeLocalHtml(score.score)}/100 (${escapeLocalHtml(score.level)} risk)</span>`;
-        }
+        liveScore = await getSafetyScore(location.lat, location.lng);
       } catch (_) {}
+      const simEval = activeSim ? computeSpatialSimulatedScore(location.lat, location.lng, liveScore, location.name) : null;
+      if (simEval) {
+        const chip = scoreInfoChipHtml(buildSafetyFormulaPayload(simEval, location.name));
+        scoreText = `<br><span>Simulated SafetyScore: <b>${escapeLocalHtml(simEval.score)}/100</b> (${escapeLocalHtml(simEval.level)} risk) ${chip}</span><br><span>~${simEval.distKm} km from simulated disaster path</span>`;
+      } else if (liveScore) {
+        const chip = scoreInfoChipHtml(buildSafetyFormulaPayload(liveScore, location.name));
+        scoreText = `<br><span>SafetyScore: <b>${escapeLocalHtml(liveScore.score)}/100</b> (${escapeLocalHtml(liveScore.level)} risk) ${chip}</span>`;
+      }
       searchMarker.bindPopup(`<div class="zone-popup"><strong>${escapeLocalHtml(location.name)}</strong>${scoreText}<br><span>${location.lat.toFixed(3)}, ${location.lng.toFixed(3)}</span></div>`).openPopup();
     } catch (error) {
       showMapError(error.message);
@@ -1325,18 +1416,25 @@
         } else {
           clickMarker.setLatLng([cLat, cLng]);
         }
-        let scoreLine = "";
-        try {
-          const s = await getSafetyScore(cLat, cLng);
-          if (s) scoreLine = `<br><span>Live SafetyScore: <b>${escapeLocalHtml(s.score)}/100</b> (${escapeLocalHtml(s.level)})</span>`;
-        } catch (_) {}
-
         let clickedPlace = `${cLat.toFixed(2)}°N, ${cLng.toFixed(2)}°E`;
         if (typeof reverseGeocodeLocation === "function") {
           try {
             const rev = await reverseGeocodeLocation(cLat, cLng);
             if (rev && rev.name) clickedPlace = rev.name;
           } catch (_) {}
+        }
+        let scoreLine = "";
+        let s = null;
+        try {
+          s = await getSafetyScore(cLat, cLng);
+        } catch (_) {}
+        const simEval = activeSim ? computeSpatialSimulatedScore(cLat, cLng, s, clickedPlace) : null;
+        if (simEval) {
+          const chip = scoreInfoChipHtml(buildSafetyFormulaPayload(simEval, clickedPlace));
+          scoreLine = `<br><span>Simulated SafetyScore: <b>${escapeLocalHtml(simEval.score)}/100</b> (${escapeLocalHtml(simEval.level)}) ${chip}</span><br><span>~${simEval.distKm} km from simulated disaster track</span>`;
+        } else if (s) {
+          const chip = scoreInfoChipHtml(buildSafetyFormulaPayload(s, clickedPlace));
+          scoreLine = `<br><span>Live SafetyScore: <b>${escapeLocalHtml(s.score)}/100</b> (${escapeLocalHtml(s.level)}) ${chip}</span>`;
         }
         if (TECTONIC_ALLOWED_LAYERS.has(currentLayer)) {
           setTectonicVisible(true);

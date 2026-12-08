@@ -172,6 +172,156 @@
     }
   });
 
+  function ensureSafetyFormulaModal() {
+    let modal = document.getElementById("safety-formula-modal");
+    if (modal) return modal;
+    modal = document.createElement("div");
+    modal.id = "safety-formula-modal";
+    modal.className = "safety-formula-modal";
+    modal.hidden = true;
+    modal.setAttribute("role", "dialog");
+    modal.setAttribute("aria-modal", "true");
+    modal.setAttribute("aria-labelledby", "safety-formula-title");
+    modal.innerHTML = `
+      <div class="safety-formula-card">
+        <div class="safety-formula-head">
+          <div>
+            <p class="eyebrow">TRANSPARENT RISK ENGINE</p>
+            <h2 id="safety-formula-title">SafetyScore Formula &amp; Calculation</h2>
+          </div>
+          <button type="button" id="close-safety-formula-btn" class="icon-button" aria-label="Close formula modal"><i data-lucide="x"></i></button>
+        </div>
+        <div id="safety-formula-body" class="safety-formula-body"></div>
+      </div>`;
+    document.body.appendChild(modal);
+    const closeBtn = document.getElementById("close-safety-formula-btn");
+    if (closeBtn) closeBtn.addEventListener("click", () => { modal.hidden = true; });
+    modal.addEventListener("click", ev => { if (ev.target === modal) modal.hidden = true; });
+    return modal;
+  }
+
+  function safeNum(val, fallback = 0) {
+    const n = Number(val);
+    return Number.isFinite(n) ? n : fallback;
+  }
+
+  function escText(v) {
+    return String(v == null ? "" : v).replace(/[&<>"']/g, ch => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[ch]));
+  }
+
+  function showSafetyScoreFormula(ctx = {}) {
+    const modal = ensureSafetyFormulaModal();
+    const body = document.getElementById("safety-formula-body");
+    const score = Math.round(Math.max(0, Math.min(100, safeNum(ctx.score, 85))));
+    const level = ctx.level || (score < 25 ? "Critical" : score < 50 ? "High" : score < 75 ? "Moderate" : "Low");
+    const locName = ctx.location || "Selected Location";
+    const mode = ctx.mode || "live";
+
+    let stepHtml = "";
+    let formulaHtml = "";
+
+    if (mode === "simulation" || mode === "simulated-point") {
+      const hs = ctx.hazardScores || {};
+      const arr = [
+        { name: "Cyclone", val: safeNum(hs.cyclone_risk, 0) },
+        { name: "Flood", val: safeNum(hs.flood_risk, 0) },
+        { name: "Heatwave", val: safeNum(hs.heatwave_risk, 0) },
+        { name: "Landslide", val: safeNum(hs.landslide_risk, 0) }
+      ].sort((a, b) => b.val - a.val);
+      const top = arr[0];
+      const second = arr[1];
+      const peakCombined = Math.min(100, +(top.val * 0.75 + second.val * 0.25).toFixed(1));
+      const impact = safeNum(ctx.impactFactor, 1);
+      const distKm = ctx.distKm != null ? safeNum(ctx.distKm, 0) : null;
+      const baseRisk = safeNum(ctx.baselineRisk, 100 - score);
+
+      formulaHtml = `
+        <div class="formula-box">
+          <strong>(A) General Simulation Formula</strong>
+          <code>CombinedRisk = min(100, 0.75 * TopHazard + 0.25 * SecondHazard)</code>
+          ${mode === "simulated-point" ? `<code>SpatialRisk(d) = max(LiveBaselineRisk, CombinedRisk * max(0.05, exp(-(d / ScaleKm)^1.65)))</code>` : ""}
+          <code>SafetyScore = round(100 - ${mode === "simulated-point" ? "SpatialRisk(d)" : "CombinedRisk"})</code>
+        </div>`;
+
+      stepHtml = `
+        <div class="formula-box">
+          <strong>(B) How ${score} / 100 Was Calculated for ${escText(locName)}</strong>
+          <ul>
+            <li>Hazard Risks: Cyclone <b>${top.name === "Cyclone" ? top.val : safeNum(hs.cyclone_risk)}%</b> · Flood <b>${safeNum(hs.flood_risk)}%</b> · Heatwave <b>${safeNum(hs.heatwave_risk)}%</b> · Landslide <b>${safeNum(hs.landslide_risk)}%</b></li>
+            <li>Epicenter Peak Risk: <code>0.75 × ${top.val} (${escText(top.name)}) + 0.25 × ${second.val} (${escText(second.name)}) = ${peakCombined}%</code></li>
+            ${mode === "simulated-point" && distKm !== null ? `<li>Distance to Simulated Path/Eye: <b>~${Math.round(distKm)} km</b> → Spatial Impact Factor = <b>${(impact * 100).toFixed(1)}%</b> → Local Sim Risk = <code>max(${baseRisk.toFixed(1)}%, (${peakCombined} × ${impact.toFixed(2)})) = ${(100 - score).toFixed(1)}%</code></li>` : ""}
+            <li>Resulting SafetyScore: <code>100 - ${(100 - score).toFixed(1)} = <b>${score} / 100 (${escText(level)} risk)</b></code></li>
+          </ul>
+        </div>`;
+    } else {
+      const rainMm = safeNum(ctx.rainfallMm, 0);
+      const windKmh = safeNum(ctx.windKmh, 12);
+      const presHpa = safeNum(ctx.pressureHpa, 1012);
+      const cond = String(ctx.condition || "Clear");
+      const rainRisk = Math.min(95, rainMm / 2.1);
+      const windRisk = Math.min(95, Math.max(0, (windKmh - 15) * 0.85));
+      const presRisk = Math.min(40, Math.max(0, (1005 - presHpa) * 1.2));
+      const cLow = cond.toLowerCase();
+      const codeRisk = (cLow.includes("thunderstorm") || cLow.includes("violent")) ? 18 : (cLow.includes("heavy") ? 8 : 0);
+      const rawCombined = Math.min(100, Math.max(4, Math.max(rainRisk, windRisk + presRisk * 0.5) * 0.75 + Math.min(rainRisk, windRisk) * 0.25 + codeRisk));
+      const impliedRisk = Math.max(0, Math.min(100, 100 - score));
+
+      formulaHtml = `
+        <div class="formula-box">
+          <strong>(A) General Live SafetyScore Formula</strong>
+          <code>RainRisk = min(95, Rainfall_24h_mm / 2.1)</code>
+          <code>WindRisk = min(95, max(0, (Wind_kmh - 15) * 0.85))</code>
+          <code>PressureRisk = min(40, max(0, (1005 - Pressure_hPa) * 1.2))</code>
+          <code>CombinedRisk = min(100, max(4, 0.75 * max(RainRisk, WindRisk + 0.5*PressureRisk) + 0.25 * min(RainRisk, WindRisk) + CodeRisk))</code>
+          <code>SafetyScore = round(100 - CombinedRisk)</code>
+        </div>`;
+
+      stepHtml = `
+        <div class="formula-box">
+          <strong>(B) How ${score} / 100 Was Calculated for ${escText(locName)}</strong>
+          <ul>
+            <li>Live Inputs: Rain = <b>${rainMm} mm</b>, Wind = <b>${windKmh} km/h</b>, Pressure = <b>${presHpa} hPa</b>, Condition = <b>${escText(cond)}</b></li>
+            <li>Sub-scores: <code>RainRisk = ${rainRisk.toFixed(1)}</code> · <code>WindRisk = ${windRisk.toFixed(1)}</code> · <code>PressureRisk = ${presRisk.toFixed(1)}</code> · <code>CodeRisk = ${codeRisk}</code></li>
+            <li>Combined Hazard Risk: <code>${rawCombined.toFixed(1)}%</code> (Reported Score Risk: <code>${impliedRisk.toFixed(1)}%</code>)</li>
+            <li>Resulting SafetyScore: <code>round(100 - ${impliedRisk.toFixed(1)}) = <b>${score} / 100 (${escText(level)} risk)</b></code></li>
+          </ul>
+        </div>`;
+    }
+
+    body.innerHTML = `
+      <div class="formula-summary-pill">
+        <span>Active Score: <strong>${score} / 100</strong> (${escText(level)} risk)</span>
+        <span>Location: <strong>${escText(locName)}</strong></span>
+      </div>
+      ${formulaHtml}
+      ${stepHtml}
+    `;
+    modal.hidden = false;
+    refreshIcons();
+  }
+
+  window.darshakShowSafetyFormula = showSafetyScoreFormula;
+  document.addEventListener("click", ev => {
+    const btn = ev.target && ev.target.closest("[data-safety-info]");
+    if (!btn) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    try {
+      const payload = JSON.parse(btn.getAttribute("data-safety-info") || "{}");
+      showSafetyScoreFormula(payload);
+    } catch (_) {
+      showSafetyScoreFormula({});
+    }
+  });
+  document.addEventListener("keydown", ev => {
+    if (ev.key === "Escape") {
+      const fm = document.getElementById("safety-formula-modal");
+      if (fm) fm.hidden = true;
+    }
+  });
+
   const locationSearchEl = document.getElementById("location-search");
   if (locationSearchEl) {
     locationSearchEl.addEventListener("keydown", event => {
