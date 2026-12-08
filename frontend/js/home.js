@@ -805,7 +805,7 @@ function initializeMiniMap(initialProfile) {
       }
       if (miniOutlineLayer && typeof miniOutlineLayer.setStyle === "function") {
         miniOutlineLayer.setStyle({
-          color: miniSatActive ? "#38bdf8" : "#174765",
+          color: miniSatActive ? "#ffffff" : "#174765",
           fillOpacity: miniSatActive ? 0.0 : 0.08
         });
       }
@@ -851,7 +851,7 @@ function initializeMiniMap(initialProfile) {
         const name = String((feature.properties && (feature.properties.shapeName || feature.properties.NAME_1)) || "").toLowerCase();
         const northernTerritory = name.includes("jammu") || name.includes("ladakh");
         return {
-          color: miniSatActive ? (northernTerritory ? "#7dd3fc" : "rgba(226, 232, 240, 0.55)") : (northernTerritory ? "#355d78" : "#7c9bac"),
+          color: miniSatActive ? (northernTerritory ? "rgba(255, 255, 255, 0.92)" : "rgba(226, 232, 240, 0.55)") : (northernTerritory ? "#355d78" : "#7c9bac"),
           weight: northernTerritory ? 1.7 : 0.85,
           opacity: 0.92,
           fillColor: "#e5f0f3",
@@ -862,7 +862,7 @@ function initializeMiniMap(initialProfile) {
     const outlineLayer = L.geoJSON(outline, {
       pane: "indiaBoundaryOutline",
       style: {
-        color: miniSatActive ? "#38bdf8" : "#174765",
+        color: miniSatActive ? "#ffffff" : "#174765",
         weight: 2.6,
         opacity: 0.98,
         fillColor: "#b9d1da",

@@ -637,7 +637,7 @@
     }
     if (indiaOutlineLayer && typeof indiaOutlineLayer.setStyle === "function") {
       indiaOutlineLayer.setStyle({
-        color: satelliteMode ? "#38bdf8" : "#174765",
+        color: satelliteMode ? "#ffffff" : "#174765",
         fillOpacity: satelliteMode ? 0.0 : 0.08
       });
     }
@@ -1250,7 +1250,7 @@
         const name = String((feature.properties && (feature.properties.shapeName || feature.properties.NAME_1)) || "").toLowerCase();
         const northernTerritory = name.includes("jammu") || name.includes("ladakh");
         return {
-          color: satelliteMode ? (northernTerritory ? "#7dd3fc" : "rgba(226, 232, 240, 0.52)") : (northernTerritory ? "#355d78" : "#7c9bac"),
+          color: satelliteMode ? (northernTerritory ? "rgba(255, 255, 255, 0.92)" : "rgba(226, 232, 240, 0.52)") : (northernTerritory ? "#355d78" : "#7c9bac"),
           weight: northernTerritory ? 1.7 : 0.85,
           opacity: 0.92,
           fillColor: "#e5f0f3",
@@ -1266,7 +1266,7 @@
     const outlineLayer = L.geoJSON(outline, {
       pane: "indiaBoundaryOutline",
       style: {
-        color: satelliteMode ? "#38bdf8" : "#174765",
+        color: satelliteMode ? "#ffffff" : "#174765",
         weight: 2.6,
         opacity: 0.98,
         fillColor: "#b9d1da",
