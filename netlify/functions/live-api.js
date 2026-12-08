@@ -194,14 +194,34 @@ function getCloudStore(event, storeName) {
   return null;
 }
 
+function profileBlobKey(userKey) {
+  const safeSlug = String(userKey || "default")
+    .trim()
+    .toLowerCase()
+    .replace(/@/g, "_at_")
+    .replace(/[^a-z0-9._-]+/g, "_") || "default";
+  return `profile_${safeSlug}.json`;
+}
+
 async function readCloudProfile(event, userKey) {
   const store = getCloudStore(event, "darshak-cloud-profiles");
+  const blobKey = profileBlobKey(userKey);
   if (store) {
     try {
-      const saved = await store.get("profile_" + userKey, { type: "json" });
+      let saved = await store.get(blobKey, { type: "json" });
+      if (!saved) {
+        const legacyKey = "profile_" + userKey;
+        if (legacyKey !== blobKey) {
+          const legacySaved = await store.get(legacyKey, { type: "json" }).catch(() => null);
+          if (legacySaved && typeof legacySaved === "object") {
+            saved = legacySaved;
+            await store.setJSON(blobKey, legacySaved).catch(() => {});
+          }
+        }
+      }
       if (saved && typeof saved === "object") {
         memoryProfiles.set(userKey, saved);
-        return { ...DEFAULT_PROFILE, ...saved, userKey, cloud_persisted: true, cloud_provider: "netlify-blobs" };
+        return { ...DEFAULT_PROFILE, ...saved, userKey, blob_key: blobKey, cloud_persisted: true, cloud_provider: "netlify-blobs" };
       }
     } catch (err) {
       console.warn("Netlify Blobs read error:", err && err.message ? err.message : err);
@@ -210,16 +230,18 @@ async function readCloudProfile(event, userKey) {
   const mem = memoryProfiles.get(userKey);
   const provider = store ? "netlify-blobs" : "memory-fallback";
   return mem
-    ? { ...DEFAULT_PROFILE, ...mem, userKey, cloud_persisted: true, cloud_provider: provider }
-    : { ...DEFAULT_PROFILE, userKey, cloud_persisted: true, cloud_provider: provider };
+    ? { ...DEFAULT_PROFILE, ...mem, userKey, blob_key: blobKey, cloud_persisted: true, cloud_provider: provider }
+    : { ...DEFAULT_PROFILE, userKey, blob_key: blobKey, cloud_persisted: true, cloud_provider: provider };
 }
 
 async function writeCloudProfile(event, userKey, updates) {
   const existing = await readCloudProfile(event, userKey);
+  const blobKey = profileBlobKey(userKey);
   const nextProfile = {
     ...existing,
     ...updates,
     userKey,
+    blob_key: blobKey,
     updatedAt: new Date().toISOString(),
     cloud_persisted: true
   };
@@ -228,7 +250,7 @@ async function writeCloudProfile(event, userKey, updates) {
   let provider = "memory-fallback";
   if (store) {
     try {
-      await store.setJSON("profile_" + userKey, nextProfile);
+      await store.setJSON(blobKey, nextProfile);
       provider = "netlify-blobs";
     } catch (err) {
       console.warn("Netlify Blobs write error:", err && err.message ? err.message : err);
@@ -241,7 +263,7 @@ async function saveCloudFeedback(event, body) {
   const message = String((body && body.message) || "").trim().slice(0, 1000);
   const tsMs = Date.now();
   const suffix = Math.random().toString(36).slice(2, 8);
-  const id = `feedback_${tsMs}_${suffix}`;
+  const id = `feedback_${tsMs}_${suffix}.json`;
   const entry = {
     id,
     timestamp: new Date(tsMs).toISOString(),
