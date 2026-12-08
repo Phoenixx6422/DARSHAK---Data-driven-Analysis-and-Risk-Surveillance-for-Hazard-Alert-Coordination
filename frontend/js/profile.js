@@ -35,22 +35,116 @@
     element.classList.toggle("field-required", !value);
   }
 
-  function setEditable(field, editable) {
-    const display = document.getElementById(field === "name" ? "profile-name-display" : `${field}-display`);
-    const input = document.getElementById(field === "name" ? "profile-name-input" : `${field}-input`);
+  const FIELD_META = {
+    name: { displayId: "profile-name-display", inputId: "profile-name-input", profileKey: "name", missingLabel: "Name required", btnSelector: '[data-edit="name"]' },
+    phone: { displayId: "phone-display", inputId: "phone-input", profileKey: "phone", missingLabel: "Required", btnSelector: '[data-edit="phone"]' },
+    email: { displayId: "email-display", inputId: "email-input", profileKey: "email", missingLabel: "Required", btnSelector: '[data-edit="email"]' },
+    location: { displayId: "location-display", inputId: "location-input", profileKey: "location", missingLabel: "Required", btnSelector: "#change-location-button", editLabel: "Change Location" },
+    "emergency-contact": { displayId: "emergency-contact-display", inputId: "emergency-contact-input", profileKey: "emergencyContact", missingLabel: "Required", btnSelector: "#edit-emergency-button" },
+    "blood-group": { displayId: "blood-group-display", inputId: "blood-group-input", profileKey: "bloodGroup", missingLabel: "Required", btnSelector: "#edit-blood-button" },
+    "other-info": { displayId: "other-info-display", inputId: "other-info-input", profileKey: "otherInfo", missingLabel: "Required", btnSelector: "#edit-other-button" }
+  };
+
+  function getFieldButton(field) {
+    const meta = FIELD_META[field];
+    return meta ? document.querySelector(meta.btnSelector) : null;
+  }
+
+  function applyFieldToProfileAndDisplay(field, rawValue) {
+    const meta = FIELD_META[field];
+    if (!meta || !profile) return;
+    const trimmed = String(rawValue == null ? "" : rawValue).trim();
+    const formatted = field === "emergency-contact"
+      ? (trimmed ? `Emergency contact: ${trimmed.replace(/^Emergency contact:\s*/i, "")}` : "")
+      : trimmed;
+    profile[meta.profileKey] = formatted;
+    setRequiredText(meta.displayId, formatted, meta.missingLabel);
+    if (field === "email") {
+      setRequiredText("profile-email-display", formatted, "Email required");
+    }
+  }
+
+  async function persistProfileUpdate(showSavedToast = true) {
+    const updated = buildUpdatedProfile();
+    const validationMessage = validateProfile(updated);
+    if (validationMessage) {
+      showFormError(validationMessage);
+      return false;
+    }
+    try {
+      profile = await saveProfile(updated);
+      renderProfile(profile);
+      document.getElementById("save-profile-button").hidden = true;
+      showFormError("");
+      document.getElementById("edit-profile-button").innerHTML = '<i data-lucide="pencil"></i> Edit Profile';
+      if (window.lucide) window.lucide.createIcons();
+      if (showSavedToast) {
+        showToast((typeof USE_MOCK !== "undefined" && !USE_MOCK)
+          ? "Profile updated and saved to cloud."
+          : "Profile details saved locally (demo mode).");
+      }
+      return true;
+    } catch (error) {
+      showFormError(error.message);
+      return false;
+    }
+  }
+
+  async function setEditable(field, editable, options = {}) {
+    const meta = FIELD_META[field];
+    if (!meta) return;
+    const display = document.getElementById(meta.displayId);
+    const input = document.getElementById(meta.inputId);
+    const button = getFieldButton(field);
+
+    if (!editable && input && !input.hidden) {
+      const val = String(input.value || "").trim();
+      if (field === "phone" && val && !phoneIsValid(val)) {
+        showFormError("Enter a valid phone number (7–15 digits).");
+        input.focus();
+        return;
+      }
+      if (field === "email" && val && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) {
+        showFormError("Enter a valid email address.");
+        input.focus();
+        return;
+      }
+      if (field === "location" && val) {
+        if (!selectedLocation || selectedLocation.name.toLowerCase() !== val.toLowerCase()) {
+          const resolved = await resolveLocation(val);
+          if (!resolved) {
+            input.focus();
+            return;
+          }
+        }
+      }
+      if (profile) applyFieldToProfileAndDisplay(field, val);
+    }
+
     if (display) display.hidden = editable;
-    if (input) input.hidden = !editable;
-    const button = document.querySelector(`[data-edit="${field}"]`);
-    if (button) button.textContent = editable ? "Done" : "Edit";
+    if (input) {
+      input.hidden = !editable;
+      if (editable) input.focus();
+    }
+    if (button) {
+      button.textContent = editable ? "Done" : (meta.editLabel || "Edit");
+    }
     document.getElementById("save-profile-button").hidden = false;
     showFormError("");
+
+    if (!editable && options.autoSave && profile) {
+      await persistProfileUpdate(true);
+    }
   }
 
   function setAllEditable() {
-    ["phone", "email", "name", "location"].forEach(field => setEditable(field, true));
-    ["emergency-contact", "blood-group", "other-info"].forEach(id => {
-      document.getElementById(`${id}-display`).hidden = true;
-      document.getElementById(`${id}-input`).hidden = false;
+    const editingNow = document.getElementById("edit-profile-button").textContent.includes("Editing");
+    if (editingNow) {
+      persistProfileUpdate(true);
+      return;
+    }
+    ["phone", "email", "name", "location", "emergency-contact", "blood-group", "other-info"].forEach(field => {
+      setEditable(field, true);
     });
     document.getElementById("edit-profile-button").innerHTML = '<i data-lucide="check"></i> Editing';
     if (window.lucide) window.lucide.createIcons();
@@ -87,6 +181,7 @@
       document.getElementById(inputId).hidden = true;
     });
     document.querySelectorAll(".edit-field").forEach(button => { button.textContent = "Edit"; });
+    document.getElementById("change-location-button").textContent = "Change Location";
     document.getElementById("edit-emergency-button").textContent = "Edit";
     document.getElementById("edit-blood-button").textContent = "Edit";
     document.getElementById("edit-other-button").textContent = "Edit";
@@ -214,50 +309,39 @@
   }
 
   function buildUpdatedProfile() {
-    const detectLocBtn = document.getElementById("detect-location-button");
-  if (detectLocBtn && navigator.geolocation) {
-    detectLocBtn.addEventListener("click", () => {
-      detectLocBtn.disabled = true;
-      detectLocBtn.textContent = "Detecting...";
-      navigator.geolocation.getCurrentPosition(async pos => {
-        detectLocBtn.disabled = false;
-        detectLocBtn.innerHTML = '<i data-lucide="crosshair"></i> Use Current Location';
-        const lat = pos.coords.latitude;
-        const lng = pos.coords.longitude;
-        let resolvedName = `${lat.toFixed(2)}°N, ${lng.toFixed(2)}°E`;
-        if (typeof reverseGeocodeLocation === "function") {
-          try {
-            const rev = await reverseGeocodeLocation(lat, lng);
-            if (rev && rev.name) resolvedName = rev.name;
-          } catch (_) {}
-        }
-        selectLocation({ name: resolvedName, lat, lng });
-        showFormError("");
-        showToast(`Current location set: ${resolvedName}`);
-        if (window.lucide) window.lucide.createIcons();
-      }, err => {
-        detectLocBtn.disabled = false;
-        detectLocBtn.innerHTML = '<i data-lucide="crosshair"></i> Use Current Location';
-        showToast(`GPS unavailable: ${err.message}`, true);
-        if (window.lucide) window.lucide.createIcons();
-      }, { timeout: 7000 });
-    });
-  }
-  const locationInput = document.getElementById("location-input");
-    const location = locationInput.hidden ? profile.location : locationInput.value.trim();
+    const base = profile || {};
+    const nameInput = document.getElementById("profile-name-input");
+    const phoneInput = document.getElementById("phone-input");
+    const emailInput = document.getElementById("email-input");
+    const locationInput = document.getElementById("location-input");
+    const emergencyInput = document.getElementById("emergency-contact-input");
+    const bloodInput = document.getElementById("blood-group-input");
+    const otherInput = document.getElementById("other-info-input");
+
+    const location = (!locationInput.hidden ? locationInput.value.trim() : (base.location || "")).trim();
     const matchingSelection = selectedLocation &&
       location.toLowerCase() === selectedLocation.name.toLowerCase();
+    const fallbackLat = Number.isFinite(Number(base.lat)) ? Number(base.lat) : null;
+    const fallbackLng = Number.isFinite(Number(base.lng)) ? Number(base.lng) : null;
+
+    const rawEmergency = !emergencyInput.hidden
+      ? emergencyInput.value.trim().replace(/^Emergency contact:\s*/i, "")
+      : String(base.emergencyContact || "").trim();
+    const emergencyContact = !emergencyInput.hidden
+      ? (rawEmergency ? `Emergency contact: ${rawEmergency}` : "")
+      : rawEmergency;
+
     return {
-      ...profile,
-      name: document.getElementById("profile-name-input").hidden ? profile.name : document.getElementById("profile-name-input").value.trim(),
-      phone: document.getElementById("phone-input").hidden ? profile.phone : document.getElementById("phone-input").value.trim(),
-      email: document.getElementById("email-input").hidden ? profile.email : document.getElementById("email-input").value.trim(),
+      ...base,
+      name: !nameInput.hidden ? nameInput.value.trim() : (base.name || ""),
+      phone: !phoneInput.hidden ? phoneInput.value.trim() : (base.phone || ""),
+      email: !emailInput.hidden ? emailInput.value.trim() : (base.email || ""),
       location,
-      lat: matchingSelection ? selectedLocation.lat : null,
-      lng: matchingSelection ? selectedLocation.lng : null,
-      emergencyContact: document.getElementById("emergency-contact-input").hidden ? profile.emergencyContact : `Emergency contact: ${document.getElementById("emergency-contact-input").value.trim().replace(/^Emergency contact:\s*/i, "")}`,
-      bloodGroup: document.getElementById("blood-group-input").hidden ? profile.bloodGroup : document.getElementById("blood-group-input").value,
-      otherInfo: document.getElementById("other-info-input").hidden ? profile.otherInfo : document.getElementById("other-info-input").value.trim(),
+      lat: matchingSelection ? selectedLocation.lat : (location && location === base.location ? fallbackLat : null),
+      lng: matchingSelection ? selectedLocation.lng : (location && location === base.location ? fallbackLng : null),
+      emergencyContact,
+      bloodGroup: !bloodInput.hidden ? bloodInput.value : (base.bloodGroup || ""),
+      otherInfo: !otherInput.hidden ? otherInput.value.trim() : (base.otherInfo || ""),
       preferences: {
         appAlerts: Boolean(form.elements.appAlerts && form.elements.appAlerts.checked)
       }
@@ -267,7 +351,8 @@
   function validateProfile(data) {
     if (data.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) return "Enter a valid email address.";
     if (data.phone && !phoneIsValid(data.phone)) return "Enter a valid phone number (7–15 digits).";
-    if (data.location && (!Number.isFinite(data.lat) || !Number.isFinite(data.lng))) {
+    const locInput = document.getElementById("location-input");
+    if (locInput && !locInput.hidden && data.location && (!Number.isFinite(data.lat) || !Number.isFinite(data.lng))) {
       return "Search and select an Indian place before saving the location.";
     }
     return "";
@@ -299,17 +384,50 @@
       window.location.replace("login.html");
     });
   }
+  const detectLocBtn = document.getElementById("detect-location-button");
+  if (detectLocBtn && navigator.geolocation) {
+    detectLocBtn.addEventListener("click", () => {
+      detectLocBtn.disabled = true;
+      detectLocBtn.textContent = "Detecting...";
+      navigator.geolocation.getCurrentPosition(async pos => {
+        detectLocBtn.disabled = false;
+        detectLocBtn.innerHTML = '<i data-lucide="crosshair"></i> Use Current Location';
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        let resolvedName = `${lat.toFixed(2)}°N, ${lng.toFixed(2)}°E`;
+        if (typeof reverseGeocodeLocation === "function") {
+          try {
+            const rev = await reverseGeocodeLocation(lat, lng);
+            if (rev && rev.name) resolvedName = rev.name;
+          } catch (_) {}
+        }
+        selectLocation({ name: resolvedName, lat, lng });
+        if (profile) {
+          profile.location = resolvedName;
+          profile.lat = lat;
+          profile.lng = lng;
+        }
+        showFormError("");
+        await persistProfileUpdate(true);
+        if (window.lucide) window.lucide.createIcons();
+      }, err => {
+        detectLocBtn.disabled = false;
+        detectLocBtn.innerHTML = '<i data-lucide="crosshair"></i> Use Current Location';
+        showToast(`GPS unavailable: ${err.message}`, true);
+        if (window.lucide) window.lucide.createIcons();
+      }, { timeout: 7000 });
+    });
+  }
+
   document.querySelectorAll(".edit-field").forEach(button => button.addEventListener("click", () => {
     const field = button.dataset.edit;
-    const input = document.getElementById(field === "name" ? "profile-name-input" : `${field}-input`);
-    setEditable(field, input.hidden);
+    const meta = FIELD_META[field];
+    const input = meta && document.getElementById(meta.inputId);
+    if (input) setEditable(field, input.hidden, { autoSave: !input.hidden });
   }));
   document.getElementById("change-location-button").addEventListener("click", () => {
     const input = document.getElementById("location-input");
-    input.hidden = !input.hidden;
-    document.getElementById("location-display").hidden = !input.hidden;
-    document.getElementById("save-profile-button").hidden = false;
-    if (!input.hidden) input.focus();
+    setEditable("location", input.hidden, { autoSave: !input.hidden });
   });
   const locationInput = document.getElementById("location-input");
   locationInput.addEventListener("input", event => {
@@ -340,12 +458,9 @@
     ["edit-other-button", "other-info"]
   ].forEach(([buttonId, field]) => {
     document.getElementById(buttonId).addEventListener("click", () => {
-      const input = document.getElementById(field === "name" ? "profile-name-input" : `${field}-input`);
-      const display = document.getElementById(`${field}-display`);
-      input.hidden = !input.hidden;
-      display.hidden = !input.hidden;
-      document.getElementById("save-profile-button").hidden = false;
-      if (!input.hidden) input.focus();
+      const meta = FIELD_META[field];
+      const input = meta && document.getElementById(meta.inputId);
+      if (input) setEditable(field, input.hidden, { autoSave: !input.hidden });
     });
   });
   form.querySelectorAll('input[type="checkbox"]').forEach(input => input.addEventListener("change", () => {
@@ -360,23 +475,7 @@
         await resolveLocation(typed);
       }
     }
-    const updated = buildUpdatedProfile();
-    const validationMessage = validateProfile(updated);
-    if (validationMessage) {
-      showFormError(validationMessage);
-      return;
-    }
-    try {
-      profile = await saveProfile(updated);
-      renderProfile(profile);
-      document.getElementById("save-profile-button").hidden = true;
-      showFormError("");
-      document.getElementById("edit-profile-button").innerHTML = '<i data-lucide="pencil"></i> Edit Profile';
-      if (window.lucide) window.lucide.createIcons();
-      showToast((typeof USE_MOCK !== "undefined" && !USE_MOCK) ? "Emergency & profile details saved to cloud." : "Profile details saved locally (demo mode).");
-    } catch (error) {
-      showFormError(error.message);
-    }
+    await persistProfileUpdate(true);
   });
 
   document.getElementById("manage-family-button").addEventListener("click", revealFamilyContacts);

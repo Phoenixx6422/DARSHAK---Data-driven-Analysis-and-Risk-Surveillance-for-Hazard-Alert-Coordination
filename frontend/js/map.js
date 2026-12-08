@@ -1020,6 +1020,8 @@
     void labelEl.offsetWidth;
     labelEl.classList.add("is-popping");
     document.getElementById("live-layer-name").textContent = displayLabel;
+    const dockCopy = document.getElementById("map-dock-layer-copy");
+    if (dockCopy) dockCopy.textContent = displayLabel;
 
     updateLegendAndHeading(resolvedName);
     refreshIcons();
@@ -1401,6 +1403,19 @@
     if (satelliteBtn) {
       satelliteBtn.addEventListener("click", () => setSatelliteMode(!satelliteMode));
     }
+    const dockEl = document.getElementById("map-floating-dock");
+    const dockToggleBtn = document.getElementById("map-dock-toggle");
+    if (dockEl && dockToggleBtn) {
+      dockToggleBtn.addEventListener("click", () => {
+        const collapsed = dockEl.classList.toggle("is-collapsed");
+        dockToggleBtn.setAttribute("aria-expanded", String(!collapsed));
+        dockToggleBtn.innerHTML = collapsed
+          ? '<i data-lucide="chevron-up"></i> <span>Show Telemetry</span>'
+          : '<i data-lucide="chevron-down"></i> <span>Minimize</span>';
+        refreshIcons();
+      });
+    }
+    window.setTimeout(() => map.invalidateSize({ animate: false }), 60);
     setSatelliteMode(true, true);
     if (typeof map.on === "function") {
       map.on("click", async e => {

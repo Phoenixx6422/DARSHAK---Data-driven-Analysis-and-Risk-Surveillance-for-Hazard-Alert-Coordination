@@ -1675,3 +1675,301 @@ html[data-theme="dark"] .score-info-chip {
   color: #7dd3fc;
   border-color: rgba(56, 189, 248, 0.45);
 }
+
+/* =====================================================================
+   FROSTED GLASS SYSTEM (HOME, NEWS, PROFILE) + FULLSCREEN FLOATING MAP
+   ===================================================================== */
+body:not([data-page="map"]) {
+  background:
+    radial-gradient(circle at 12% 14%, rgba(56, 189, 248, 0.22), transparent 36%),
+    radial-gradient(circle at 86% 20%, rgba(16, 185, 129, 0.16), transparent 34%),
+    radial-gradient(circle at 52% 88%, rgba(59, 130, 246, 0.16), transparent 40%),
+    #ebf3fc;
+  background-attachment: fixed;
+}
+html[data-theme="dark"] body:not([data-page="map"]) {
+  background:
+    radial-gradient(circle at 14% 16%, rgba(14, 165, 233, 0.24), transparent 38%),
+    radial-gradient(circle at 85% 22%, rgba(16, 185, 129, 0.16), transparent 36%),
+    radial-gradient(circle at 52% 88%, rgba(99, 102, 241, 0.2), transparent 42%),
+    #06101f;
+  background-attachment: fixed;
+}
+
+.topbar,
+.sidebar,
+.simulated-badge,
+.button-white,
+.safety-formula-card {
+  background: rgba(255, 255, 255, 0.52) !important;
+  border-color: rgba(255, 255, 255, 0.78) !important;
+  backdrop-filter: blur(22px) saturate(190%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(190%) !important;
+}
+.weather-metrics > div,
+.govt-alert-item,
+.govt-pib-item,
+.news-item,
+.eq-stat-card,
+.aqi-city-card,
+.profile-field,
+.location-field,
+.emergency-row,
+.preference-block {
+  background: rgba(255, 255, 255, 0.42);
+  border-color: rgba(255, 255, 255, 0.65);
+  backdrop-filter: blur(14px) saturate(165%);
+  -webkit-backdrop-filter: blur(14px) saturate(165%);
+}
+html[data-theme="dark"] .topbar,
+html[data-theme="dark"] .sidebar,
+html[data-theme="dark"] .simulated-badge,
+html[data-theme="dark"] .button-white,
+html[data-theme="dark"] .safety-formula-card {
+  background: rgba(12, 22, 42, 0.58) !important;
+  border-color: rgba(148, 163, 184, 0.26) !important;
+  backdrop-filter: blur(22px) saturate(185%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(185%) !important;
+}
+html[data-theme="dark"] .weather-metrics > div,
+html[data-theme="dark"] .govt-alert-item,
+html[data-theme="dark"] .govt-pib-item,
+html[data-theme="dark"] .eq-stat-card,
+html[data-theme="dark"] .aqi-city-card,
+html[data-theme="dark"] .profile-field,
+html[data-theme="dark"] .location-field,
+html[data-theme="dark"] .emergency-row,
+html[data-theme="dark"] .preference-block {
+  background: rgba(15, 23, 42, 0.48);
+  border-color: rgba(148, 163, 184, 0.22);
+  backdrop-filter: blur(14px) saturate(165%);
+  -webkit-backdrop-filter: blur(14px) saturate(165%);
+}
+html[data-theme="dark"] .map-dock-title strong,
+html[data-theme="dark"] .location-prompt-card strong { color: #f1f5f9; }
+html[data-theme="dark"] .location-prompt-card .subheading { color: #94a3b8; }
+
+/* Full-screen background map + floating glass windows (Google Earth / Maps style) */
+body[data-page="map"] {
+  min-height: 100vh;
+  overflow: hidden;
+  background: #091526;
+}
+body[data-page="map"] .topbar {
+  position: fixed;
+  top: 12px;
+  left: 14px;
+  right: 14px;
+  height: 58px;
+  padding: 0 18px;
+  border-radius: 16px;
+  z-index: 1050;
+  box-shadow: 0 12px 32px rgba(15, 36, 68, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+body[data-page="map"] .app-shell.map-shell {
+  min-height: 100vh;
+}
+body[data-page="map"] .sidebar.sidebar-map {
+  position: fixed;
+  top: 80px;
+  left: 14px;
+  bottom: 14px;
+  width: 196px;
+  border-radius: 18px;
+  border-right: 0;
+  padding: 14px 10px 12px;
+  z-index: 980;
+  overflow-y: auto;
+  box-shadow: 0 16px 40px rgba(15, 36, 68, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+body[data-page="map"] .sidebar.sidebar-map + .map-page-content,
+body[data-page="map"] .map-page-content {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  margin: 0;
+  padding: 0;
+  pointer-events: none;
+  z-index: 910;
+}
+body[data-page="map"] .map-canvas-wrap {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  z-index: 1;
+  pointer-events: auto;
+}
+body[data-page="map"] .risk-map {
+  width: 100vw;
+  height: 100vh;
+  min-height: 100vh;
+}
+body[data-page="map"] .map-toolbar {
+  position: fixed;
+  top: 80px;
+  left: 222px;
+  right: 14px;
+  z-index: 960;
+  margin: 0;
+  padding: 9px 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.44);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow: 0 12px 32px rgba(15, 36, 68, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(22px) saturate(195%);
+  -webkit-backdrop-filter: blur(22px) saturate(195%);
+  pointer-events: auto;
+}
+html[data-theme="dark"] body[data-page="map"] .map-toolbar {
+  background: rgba(12, 22, 42, 0.56);
+  border-color: rgba(148, 163, 184, 0.28);
+  color: #f1f5f9;
+}
+body[data-page="map"] #map-floating-bubble {
+  position: fixed;
+  top: 146px;
+  left: calc(50% + 104px);
+  transform: translateX(-50%);
+  max-width: calc(100vw - 420px);
+  z-index: 955;
+  pointer-events: auto;
+}
+body[data-page="map"] #map-layer-label {
+  position: fixed;
+  top: 148px !important;
+  left: 222px;
+  z-index: 950;
+  border-radius: 999px;
+  pointer-events: auto;
+}
+body[data-page="map"] #map-legend {
+  position: fixed;
+  top: 188px;
+  left: 222px;
+  bottom: auto;
+  transform: none;
+  z-index: 948;
+  border-radius: 999px;
+  padding: 6px 12px;
+  pointer-events: auto;
+}
+body[data-page="map"] .leaflet-top.leaflet-right {
+  top: 146px;
+  right: 14px;
+}
+body[data-page="map"] .leaflet-bottom.leaflet-right {
+  bottom: 6px;
+  right: 12px;
+}
+body[data-page="map"] .map-floating-dock {
+  position: fixed;
+  left: 222px;
+  right: 14px;
+  bottom: 14px;
+  z-index: 950;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.44);
+  border: 1px solid rgba(255, 255, 255, 0.74);
+  box-shadow: 0 16px 42px rgba(15, 36, 68, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(22px) saturate(195%);
+  -webkit-backdrop-filter: blur(22px) saturate(195%);
+}
+html[data-theme="dark"] body[data-page="map"] .map-floating-dock {
+  background: rgba(10, 18, 34, 0.62);
+  border-color: rgba(148, 163, 184, 0.28);
+}
+.map-dock-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.map-dock-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12px;
+}
+.map-dock-toggle-btn {
+  padding: 5px 11px !important;
+  min-height: 30px !important;
+  font-size: 11px !important;
+  border-radius: 999px !important;
+}
+.map-dock-scroll {
+  max-height: 29vh;
+  overflow-y: auto;
+  display: grid;
+  gap: 10px;
+}
+.map-floating-dock.is-collapsed .map-dock-scroll {
+  display: none;
+}
+body[data-page="map"] .map-floating-dock .live-data-card,
+body[data-page="map"] .map-floating-dock .hazard-analysis-panel {
+  margin-top: 0;
+  background: rgba(255, 255, 255, 0.36) !important;
+  box-shadow: none !important;
+}
+html[data-theme="dark"] body[data-page="map"] .map-floating-dock .live-data-card,
+html[data-theme="dark"] body[data-page="map"] .map-floating-dock .hazard-analysis-panel {
+  background: rgba(15, 23, 42, 0.42) !important;
+}
+body[data-page="map"] #map-error {
+  position: fixed;
+  top: 230px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 975;
+  pointer-events: auto;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.18);
+}
+
+@media (max-width: 960px) {
+  body[data-page="map"] .sidebar.sidebar-map {
+    top: 78px;
+    bottom: 12px;
+    left: 10px;
+  }
+  body[data-page="map"] .map-toolbar {
+    left: 12px;
+    right: 12px;
+  }
+  body[data-page="map"] #map-floating-bubble {
+    left: 50%;
+    top: 158px;
+    max-width: calc(100vw - 24px);
+  }
+  body[data-page="map"] #map-layer-label {
+    left: 12px;
+    top: 210px !important;
+  }
+  body[data-page="map"] #map-legend {
+    display: none;
+  }
+  body[data-page="map"] .map-floating-dock {
+    left: 12px;
+    right: 12px;
+    bottom: 10px;
+  }
+  body[data-page="map"] .leaflet-top.leaflet-right {
+    top: 208px;
+    right: 10px;
+  }
+}

@@ -67,17 +67,30 @@
         <div id="map-layer-label" class="map-layer-label"><i data-lucide="map"></i><span>Risk Zones</span></div>
       </div>
 
-      <section class="card live-data-card">
-        <div class="live-data-heading">
-          <div><p class="eyebrow">CURRENT CONDITIONS</p><h2>Live Data: <span id="live-layer-name">Risk Zones</span></h2></div>
-          <span class="updated-pill"><i data-lucide="clock-3"></i> Updated <span id="live-updated">Live</span></span>
+      <div id="map-floating-dock" class="map-floating-dock">
+        <div class="map-dock-bar">
+          <div class="map-dock-title">
+            <span class="eyebrow" style="margin:0;">LIVE TELEMETRY &amp; ANALYSIS</span>
+            <strong>Active Feed: <span id="map-dock-layer-copy">Risk Zones</span></strong>
+          </div>
+          <button type="button" id="map-dock-toggle" class="button button-white map-dock-toggle-btn" aria-expanded="true" title="Minimize or expand floating telemetry window">
+            <i data-lucide="chevron-down"></i> <span>Minimize</span>
+          </button>
         </div>
-        <div id="live-data-content" class="live-data-grid"></div>
-        <div id="live-extra" class="live-extra"></div>
-        <p class="disclaimer"><i data-lucide="info"></i> General map layers reflect current real-time API feeds only; follow official NDMA/IMD guidance.</p>
-      </section>
+        <div class="map-dock-scroll">
+          <section class="card live-data-card">
+            <div class="live-data-heading">
+              <div><p class="eyebrow">CURRENT CONDITIONS</p><h2>Live Data: <span id="live-layer-name">Risk Zones</span></h2></div>
+              <span class="updated-pill"><i data-lucide="clock-3"></i> Updated <span id="live-updated">Live</span></span>
+            </div>
+            <div id="live-data-content" class="live-data-grid"></div>
+            <div id="live-extra" class="live-extra"></div>
+            <p class="disclaimer"><i data-lucide="info"></i> General map layers reflect current real-time API feeds only; follow official NDMA/IMD guidance.</p>
+          </section>
 
-      <section id="hazard-analysis-panel" class="card hazard-analysis-panel" hidden></section>
+          <section id="hazard-analysis-panel" class="card hazard-analysis-panel" hidden></section>
+        </div>
+      </div>
 
       <p id="map-error" class="inline-error" hidden></p>
     </main>
