@@ -28,11 +28,13 @@
   let landslideData = null;
   let earthquakeData = null;
   let aqiData = null;
+  let alertsData = null;
   let activeSim = typeof getActiveSimulation === "function" ? getActiveSimulation() : null;
   let searchMarker;
   let clickMarker;
   let indiaStateLayer;
   let indiaOutlineLayer;
+  let cityLabelsLayer = null;
   let tectonicLayer = null;
   let tectonicVisible = false;
   let tectonicInControl = false;
@@ -312,14 +314,18 @@
   }
 
   function addRainfall(group) {
+    const plotted = [];
+    const hasNearby = (lat, lng) => plotted.some(p => Math.hypot(p[0] - lat, p[1] - lng) < 1.15);
+
     zones.forEach(zone => {
       const lw = zone.live_weather || {};
       const rain24 = Number(lw.daily_rain_mm || 0);
       const rainNow = Number(lw.raw_rain_mm || 0);
       const cond = String(lw.condition || "");
-      const isRaining = rain24 >= 0.5 || rainNow >= 0.1 || /rain|drizzle|shower|thunderstorm/i.test(cond);
+      const isRaining = rain24 >= 0.5 || rainNow >= 0.1 || /rain|drizzle|shower|snow|thunderstorm/i.test(cond);
       if (!isRaining) return;
 
+      plotted.push([zone.lat, zone.lng]);
       const heavy = rain24 >= 35 || rainNow >= 5;
       const icon = L.divIcon({
         className: "weather-effect-icon",
@@ -327,6 +333,22 @@
       });
       L.marker([zone.lat, zone.lng], { icon, interactive: false }).addTo(group);
     });
+
+    if (floodData && Array.isArray(floodData.zones)) {
+      floodData.zones.forEach(fz => {
+        const rain24 = Number(fz.rainfall_24h_mm || 0);
+        const cond = String(fz.condition || "");
+        const isRaining = rain24 >= 0.5 || /rain|drizzle|shower|snow|thunderstorm/i.test(cond);
+        if (!isRaining || !Number.isFinite(fz.lat) || !Number.isFinite(fz.lng) || hasNearby(fz.lat, fz.lng)) return;
+        plotted.push([fz.lat, fz.lng]);
+        const heavy = rain24 >= 35;
+        const icon = L.divIcon({
+          className: "weather-effect-icon",
+          html: `<div class="rain-effect ${heavy ? "heavy-rain" : ""}"><span class="radar-ripple"></span><span class="radar-ripple"></span><span class="radar-ripple"></span><span class="radar-ripple-dot"></span><div class="rain-cloud"><span class="cloud-core"></span><span class="rain-drops"><i></i><i></i><i></i><i></i><i></i></span></div></div>`
+        });
+        L.marker([fz.lat, fz.lng], { icon, interactive: false }).addTo(group);
+      });
+    }
 
     if (activeSim && activeSim.inputs && Number(activeSim.inputs.rainfall_24h_mm) >= 5) {
       const heavy = Number(activeSim.inputs.rainfall_24h_mm) >= 50;
@@ -336,6 +358,120 @@
       });
       L.marker([activeSim.location.latitude, activeSim.location.longitude], { icon, interactive: false }).addTo(group);
     }
+  }
+
+  const ALERT_AREA_CENTERS = [
+    { key: "jammu", lat: 34.08, lng: 74.79, label: "Jammu & Kashmir" },
+    { key: "kashmir", lat: 34.12, lng: 74.82, label: "Kashmir" },
+    { key: "bandipora", lat: 34.42, lng: 74.64, label: "Bandipora / Kupwara (J&K)" },
+    { key: "baramulla", lat: 34.2, lng: 74.34, label: "Baramulla / Kishtwar (J&K)" },
+    { key: "doda", lat: 33.15, lng: 75.55, label: "Doda / Ramban (J&K)" },
+    { key: "ladakh", lat: 34.15, lng: 77.58, label: "Ladakh" },
+    { key: "himachal", lat: 31.8, lng: 77.2, label: "Himachal Pradesh" },
+    { key: "uttarakhand", lat: 30.25, lng: 79.1, label: "Uttarakhand" },
+    { key: "punjab", lat: 31.1, lng: 75.3, label: "Punjab" },
+    { key: "delhi", lat: 28.61, lng: 77.21, label: "Delhi-NCR" },
+    { key: "rajasthan", lat: 26.91, lng: 75.79, label: "Rajasthan" },
+    { key: "gujarat", lat: 22.3, lng: 70.8, label: "Gujarat" },
+    { key: "maharashtra", lat: 19.08, lng: 72.88, label: "Maharashtra" },
+    { key: "odisha", lat: 20.3, lng: 85.82, label: "Odisha" },
+    { key: "west bengal", lat: 22.57, lng: 88.36, label: "West Bengal" },
+    { key: "assam", lat: 26.14, lng: 91.74, label: "Assam" },
+    { key: "arunachal", lat: 27.1, lng: 93.62, label: "Arunachal Pradesh" },
+    { key: "tamil nadu", lat: 13.08, lng: 80.27, label: "Tamil Nadu" },
+    { key: "andhra", lat: 16.5, lng: 80.64, label: "Andhra Pradesh" },
+    { key: "kerala", lat: 10.1, lng: 76.35, label: "Kerala" },
+    { key: "karnataka", lat: 14.8, lng: 75.8, label: "Karnataka" },
+    { key: "andaman", lat: 11.62, lng: 92.73, label: "Andaman & Nicobar" }
+  ];
+
+  function addUnifiedHazardSignals(group) {
+    // 1) High / Very High AQI badges on General Hazard Map
+    const aqiStations = ((aqiData && aqiData.stations) || [])
+      .filter(st => Number(st.us_aqi || 0) >= 150)
+      .sort((a, b) => Number(b.us_aqi || 0) - Number(a.us_aqi || 0));
+    const placedAqi = [];
+    aqiStations.forEach(st => {
+      const val = Number(st.us_aqi || 0);
+      const tooClose = placedAqi.some(p => Math.hypot(p[0] - st.lat, p[1] - st.lng) < 2.2);
+      if (val < 200 && tooClose) return;
+      if (val < 200 && placedAqi.length >= 6) return;
+      placedAqi.push([st.lat, st.lng]);
+      const c = st.color || aqiColorClient(val);
+      const latOff = st.lat - 0.38;
+      const lngOff = st.lng + 0.42;
+      L.marker([latOff, lngOff], {
+        icon: L.divIcon({
+          className: "aqi-badge-wrap",
+          iconSize: [58, 22],
+          iconAnchor: [29, 11],
+          html: `<span class="aqi-badge-pin" style="background:${escapeLocalHtml(c)};">AQI ${escapeLocalHtml(val)}</span>`
+        })
+      }).bindTooltip(
+        `<strong>Air Quality Alert · ${escapeLocalHtml(st.name)}</strong><br>US AQI: <b>${escapeLocalHtml(val)}</b> (${escapeLocalHtml(st.category)})<br>PM2.5: ${escapeLocalHtml(st.pm2_5)} µg/m³`,
+        { sticky: true, direction: "top", className: "glass-stat-tooltip" }
+      ).bindPopup(
+        `<div class="zone-popup"><strong>AQI Alert · ${escapeLocalHtml(st.name)}</strong><span>US AQI: <b>${escapeLocalHtml(val)}</b> (${escapeLocalHtml(st.category)})</span><br><span>PM2.5: ${escapeLocalHtml(st.pm2_5)} µg/m³ · PM10: ${escapeLocalHtml(st.pm10)} µg/m³</span></div>`
+      ).addTo(group);
+    });
+
+    // 2) Active Flood / Landslide hotspots (score >= 45)
+    ((floodData && floodData.zones) || []).filter(z => Number(z.flood_risk_score || 0) >= 45).forEach(z => {
+      const c = z.color || redGreenColor(z.flood_risk_score);
+      L.circle([z.lat, z.lng], {
+        radius: 68000, color: c, fillColor: c, weight: 2, fillOpacity: 0.24
+      }).bindTooltip(
+        `<strong>Flood Alert · ${escapeLocalHtml(z.name)}</strong><br>Risk: <b>${escapeLocalHtml(z.flood_risk_score)}%</b> (${escapeLocalHtml(z.level)})`,
+        { sticky: true, direction: "top", className: "glass-stat-tooltip" }
+      ).addTo(group);
+    });
+    ((landslideData && landslideData.zones) || []).filter(z => Number(z.landslide_risk_score || 0) >= 45).forEach(z => {
+      const c = z.color || redGreenColor(z.landslide_risk_score);
+      L.circle([z.lat, z.lng], {
+        radius: 56000, color: c, fillColor: c, weight: 2, dashArray: "4 4", fillOpacity: 0.22
+      }).bindTooltip(
+        `<strong>Landslide Alert · ${escapeLocalHtml(z.name)}</strong><br>Risk: <b>${escapeLocalHtml(z.landslide_risk_score)}%</b> (${escapeLocalHtml(z.level)})`,
+        { sticky: true, direction: "top", className: "glass-stat-tooltip" }
+      ).addTo(group);
+    });
+
+    // 3) Significant recent earthquakes (M >= 4.5)
+    ((earthquakeData && earthquakeData.recent_earthquakes) || []).filter(q => Number(q.mag || 0) >= 4.5).slice(0, 6).forEach(q => {
+      if (!Number.isFinite(q.lat) || !Number.isFinite(q.lng)) return;
+      L.circleMarker([q.lat, q.lng], {
+        radius: 7, color: "#fff", weight: 2, fillColor: q.mag >= 5.0 ? "#dc2626" : "#f97316", fillOpacity: 0.92
+      }).bindTooltip(
+        `<strong>Earthquake M ${escapeLocalHtml(q.mag)}</strong><br>${escapeLocalHtml(q.place)}`,
+        { sticky: true, direction: "top", className: "glass-stat-tooltip" }
+      ).addTo(group);
+    });
+
+    // 4) Live IMD / NDMA SACHET official alert badges mapped onto India
+    const sachet = (alertsData && alertsData.sachet_alerts) || [];
+    const seenRegions = new Set();
+    sachet.forEach((al, idx) => {
+      const areaLow = String(al.area || "").toLowerCase();
+      const hit = ALERT_AREA_CENTERS.find(entry => areaLow.includes(entry.key));
+      if (!hit || seenRegions.has(hit.key)) return;
+      seenRegions.add(hit.key);
+      const sev = String(al.severity || "ALERT").toUpperCase();
+      const badgeColor = /RED|HIGH|EXTREME|SEVERE/.test(sev) ? "#dc2626" : (/MEDIUM|ORANGE|MODERATE/.test(sev) ? "#ea580c" : "#d97706");
+      const latJ = hit.lat + (idx % 2 === 0 ? 0.35 : -0.35);
+      const lngJ = hit.lng - 0.45;
+      L.marker([latJ, lngJ], {
+        icon: L.divIcon({
+          className: "aqi-badge-wrap",
+          iconSize: [108, 22],
+          iconAnchor: [54, 11],
+          html: `<span class="aqi-badge-pin" style="background:${badgeColor};">⚠ ${escapeLocalHtml(al.disaster_type || "Alert")}</span>`
+        })
+      }).bindTooltip(
+        `<strong>${escapeLocalHtml(al.authority || "IMD / NDMA")} · ${escapeLocalHtml(al.disaster_type || "Alert")} (${escapeLocalHtml(sev)})</strong><br>${escapeLocalHtml(al.area || hit.label)}`,
+        { sticky: true, direction: "top", className: "glass-stat-tooltip" }
+      ).bindPopup(
+        `<div class="zone-popup"><strong>${escapeLocalHtml(al.disaster_type || "Official Alert")} (${escapeLocalHtml(sev)})</strong><span>${escapeLocalHtml(al.area || hit.label)}</span><br><span>${escapeLocalHtml(al.message || "Follow official NDMA / IMD guidance.")}</span></div>`
+      ).addTo(group);
+    });
   }
 
   function addWind(group) {
@@ -621,13 +757,8 @@
       }
     }
     if (map && grayLabelsLayer && satelliteLabelsLayer) {
-      if (satelliteMode) {
-        if (map.hasLayer(grayLabelsLayer)) map.removeLayer(grayLabelsLayer);
-        if (!map.hasLayer(satelliteLabelsLayer)) satelliteLabelsLayer.addTo(map);
-      } else {
-        if (map.hasLayer(satelliteLabelsLayer)) map.removeLayer(satelliteLabelsLayer);
-        if (!map.hasLayer(grayLabelsLayer)) grayLabelsLayer.addTo(map);
-      }
+      if (map.hasLayer(grayLabelsLayer)) map.removeLayer(grayLabelsLayer);
+      if (map.hasLayer(satelliteLabelsLayer)) map.removeLayer(satelliteLabelsLayer);
     }
     if (indiaStateLayer && typeof indiaStateLayer.setStyle === "function") {
       indiaStateLayer.setStyle({
@@ -773,8 +904,12 @@
       if (heat) heat.addTo(group);
     }
 
-    if (name === "Risk Zones") addZonePopups(group);
-    if (name === "Risk Zones") addCyclone(group, false);
+    if (name === "Risk Zones") {
+      addRainfall(group);
+      addUnifiedHazardSignals(group);
+      addZonePopups(group);
+      addCyclone(group, false);
+    }
     if (activeSim && (name === "Risk Zones" || name === "Cyclone" || name === "Flood" || name === "Landslide")) {
       addSimulatedTrajectory(group);
     }
@@ -977,6 +1112,19 @@
   }
 
   async function ensureLayerData(name) {
+    if (name === "Risk Zones") {
+      const jobs = [];
+      if (!floodData && typeof getFloodAnalysis === "function") jobs.push(getFloodAnalysis().then(d => { floodData = d; }).catch(() => {}));
+      if (!aqiData && typeof getAqiAnalysis === "function") jobs.push(getAqiAnalysis().then(d => { aqiData = d; }).catch(() => {}));
+      if (!landslideData && typeof getLandslideAnalysis === "function") jobs.push(getLandslideAnalysis().then(d => { landslideData = d; }).catch(() => {}));
+      if (!earthquakeData && typeof getEarthquakeAnalysis === "function") jobs.push(getEarthquakeAnalysis().then(d => { earthquakeData = d; }).catch(() => {}));
+      if (!alertsData && typeof getGovtAlerts === "function") jobs.push(getGovtAlerts().then(d => { alertsData = d; }).catch(() => {}));
+      if (jobs.length) {
+        await Promise.allSettled(jobs);
+        delete layerCache["Risk Zones"];
+      }
+      return;
+    }
     if (name === "Flood" && !floodData && typeof getFloodAnalysis === "function") {
       try { floodData = await getFloodAnalysis(); delete layerCache["Flood"]; } catch (e) { showMapError(e.message); }
     } else if (name === "Landslide" && !landslideData && typeof getLandslideAnalysis === "function") {
@@ -1126,7 +1274,9 @@
     const toggle = document.getElementById("layers-toggle");
     const bubble = document.getElementById("map-floating-bubble");
 
-    menu.innerHTML = layerDefinitions.map(layer => `<button type="button" data-layer="${escapeLocalHtml(layer.name)}" class="${layer.name === currentLayer ? "is-active" : ""}"><i data-lucide="${layer.icon}"></i>${escapeLocalHtml(layer.label)}</button>`).join("");
+    if (menu) {
+      menu.innerHTML = layerDefinitions.map(layer => `<button type="button" data-layer="${escapeLocalHtml(layer.name)}" class="${layer.name === currentLayer ? "is-active" : ""}"><i data-lucide="${layer.icon}"></i>${escapeLocalHtml(layer.label)}</button>`).join("");
+    }
     if (bubble) {
       bubble.innerHTML =
         layerDefinitions.map(layer =>
@@ -1152,27 +1302,29 @@
       });
     }
 
-    function setMenuOpen(open) {
-      menu.hidden = false;
-      menu.classList.toggle("is-open", open);
-      menu.setAttribute("aria-hidden", String(!open));
-      toggle.setAttribute("aria-expanded", String(open));
-    }
+    if (menu && toggle) {
+      const setMenuOpen = open => {
+        menu.hidden = false;
+        menu.classList.toggle("is-open", open);
+        menu.setAttribute("aria-hidden", String(!open));
+        toggle.setAttribute("aria-expanded", String(open));
+      };
 
-    setMenuOpen(false);
-    menu.addEventListener("click", event => {
-      const button = event.target.closest("button[data-layer]");
-      if (button) {
-        updateActiveLayer(button.dataset.layer);
-        setMenuOpen(false);
-      }
-    });
-    toggle.addEventListener("click", () => {
-      setMenuOpen(!menu.classList.contains("is-open"));
-    });
-    document.addEventListener("click", event => {
-      if (!event.target.closest(".layers-menu-wrap")) setMenuOpen(false);
-    });
+      setMenuOpen(false);
+      menu.addEventListener("click", event => {
+        const button = event.target.closest("button[data-layer]");
+        if (button) {
+          updateActiveLayer(button.dataset.layer);
+          setMenuOpen(false);
+        }
+      });
+      toggle.addEventListener("click", () => {
+        setMenuOpen(!menu.classList.contains("is-open"));
+      });
+      document.addEventListener("click", event => {
+        if (!event.target.closest(".layers-menu-wrap")) setMenuOpen(false);
+      });
+    }
     document.querySelectorAll(".layer-nav-item").forEach(button => button.addEventListener("click", () => updateActiveLayer(button.dataset.layer)));
     refreshIcons();
   }
@@ -1274,7 +1426,132 @@
       }
     }).addTo(map);
     indiaOutlineLayer = outlineLayer;
-    if (!locationWasSearched && !track) map.fitBounds(outlineLayer.getBounds(), { padding: [20, 20], maxZoom: 5 });
+    if (!locationWasSearched && !track) {
+      map.fitBounds(outlineLayer.getBounds(), {
+        paddingTopLeft: [28, 62],
+        paddingBottomRight: [28, 178],
+        maxZoom: 4.8
+      });
+    }
+  }
+
+  const INDIA_CITY_LABELS = [
+    // Tier 1: National major metros & hubs visible across all-India zoom
+    { name: "New Delhi", lat: 28.6139, lng: 77.2090, tier: 1 },
+    { name: "Mumbai", lat: 19.0760, lng: 72.8777, tier: 1 },
+    { name: "Bengaluru", lat: 12.9716, lng: 77.5946, tier: 1 },
+    { name: "Chennai", lat: 13.0827, lng: 80.2707, tier: 1 },
+    { name: "Kolkata", lat: 22.5726, lng: 88.3639, tier: 1 },
+    { name: "Hyderabad", lat: 17.3850, lng: 78.4867, tier: 1 },
+    { name: "Ahmedabad", lat: 23.0225, lng: 72.5714, tier: 1 },
+    { name: "Jaipur", lat: 26.9124, lng: 75.7873, tier: 1 },
+    { name: "Lucknow", lat: 26.8467, lng: 80.9462, tier: 1 },
+    { name: "Patna", lat: 25.5941, lng: 85.1376, tier: 1 },
+    { name: "Bhopal", lat: 23.2599, lng: 77.4126, tier: 1 },
+    { name: "Bhubaneswar", lat: 20.2961, lng: 85.8245, tier: 1 },
+    { name: "Guwahati", lat: 26.1445, lng: 91.7362, tier: 1 },
+    { name: "Srinagar", lat: 34.0837, lng: 74.7973, tier: 1 },
+    { name: "Leh", lat: 34.1526, lng: 77.5771, tier: 1 },
+    { name: "Kochi", lat: 9.9312, lng: 76.2673, tier: 1 },
+    { name: "Visakhapatnam", lat: 17.6868, lng: 83.2185, tier: 1 },
+    // Tier 2: State capitals & major regional cities (appear on moderate zoom >= 5.25)
+    { name: "Chandigarh", lat: 30.7333, lng: 76.7794, tier: 2 },
+    { name: "Shimla", lat: 31.1048, lng: 77.1734, tier: 2 },
+    { name: "Dehradun", lat: 30.3165, lng: 78.0322, tier: 2 },
+    { name: "Amritsar", lat: 31.6340, lng: 74.8723, tier: 2 },
+    { name: "Jammu", lat: 32.7266, lng: 74.8570, tier: 2 },
+    { name: "Jodhpur", lat: 26.2389, lng: 73.0243, tier: 2 },
+    { name: "Udaipur", lat: 24.5854, lng: 73.7125, tier: 2 },
+    { name: "Surat", lat: 21.1702, lng: 72.8311, tier: 2 },
+    { name: "Rajkot", lat: 22.3039, lng: 70.8022, tier: 2 },
+    { name: "Pune", lat: 18.5204, lng: 73.8567, tier: 2 },
+    { name: "Nagpur", lat: 21.1458, lng: 79.0882, tier: 2 },
+    { name: "Raipur", lat: 21.2514, lng: 81.6296, tier: 2 },
+    { name: "Ranchi", lat: 23.3441, lng: 85.3096, tier: 2 },
+    { name: "Indore", lat: 22.7196, lng: 75.8577, tier: 2 },
+    { name: "Varanasi", lat: 25.3176, lng: 82.9739, tier: 2 },
+    { name: "Kanpur", lat: 26.4499, lng: 80.3319, tier: 2 },
+    { name: "Vijayawada", lat: 16.5062, lng: 80.6480, tier: 2 },
+    { name: "Coimbatore", lat: 11.0168, lng: 76.9558, tier: 2 },
+    { name: "Madurai", lat: 9.9252, lng: 78.1198, tier: 2 },
+    { name: "Thiruvananthapuram", lat: 8.5241, lng: 76.9366, tier: 2 },
+    { name: "Panaji", lat: 15.4909, lng: 73.8278, tier: 2 },
+    { name: "Itanagar", lat: 27.0844, lng: 93.6053, tier: 2 },
+    { name: "Imphal", lat: 24.8170, lng: 93.9368, tier: 2 },
+    { name: "Shillong", lat: 25.5788, lng: 91.8933, tier: 2 },
+    { name: "Agartala", lat: 23.8315, lng: 91.2868, tier: 2 },
+    { name: "Gangtok", lat: 27.3314, lng: 88.6138, tier: 2 },
+    { name: "Port Blair", lat: 11.6234, lng: 92.7265, tier: 2 },
+    // Tier 3: State hubs & district centers (appear when zooming into a state >= 6.4)
+    { name: "Raichur", lat: 16.2160, lng: 77.3566, tier: 3 },
+    { name: "Mysuru", lat: 12.2958, lng: 76.6394, tier: 3 },
+    { name: "Mangaluru", lat: 12.9141, lng: 74.8560, tier: 3 },
+    { name: "Hubballi", lat: 15.3647, lng: 75.1240, tier: 3 },
+    { name: "Belagavi", lat: 15.8497, lng: 74.4977, tier: 3 },
+    { name: "Warangal", lat: 17.9689, lng: 79.5941, tier: 3 },
+    { name: "Tirupati", lat: 13.6288, lng: 79.4192, tier: 3 },
+    { name: "Kurnool", lat: 15.8281, lng: 78.0373, tier: 3 },
+    { name: "Nashik", lat: 19.9975, lng: 73.7898, tier: 3 },
+    { name: "Aurangabad", lat: 19.8762, lng: 75.3433, tier: 3 },
+    { name: "Kolhapur", lat: 16.7050, lng: 74.2433, tier: 3 },
+    { name: "Vadodara", lat: 22.3072, lng: 73.1812, tier: 3 },
+    { name: "Bhuj", lat: 23.2420, lng: 69.6669, tier: 3 },
+    { name: "Bikaner", lat: 28.0229, lng: 73.3119, tier: 3 },
+    { name: "Kota", lat: 25.2138, lng: 75.8648, tier: 3 },
+    { name: "Jaisalmer", lat: 26.9157, lng: 70.9083, tier: 3 },
+    { name: "Agra", lat: 27.1767, lng: 78.0081, tier: 3 },
+    { name: "Prayagraj", lat: 25.4358, lng: 81.8463, tier: 3 },
+    { name: "Gorakhpur", lat: 26.7606, lng: 83.3732, tier: 3 },
+    { name: "Gwalior", lat: 26.2183, lng: 78.1828, tier: 3 },
+    { name: "Jabalpur", lat: 23.1815, lng: 79.9864, tier: 3 },
+    { name: "Gaya", lat: 24.7914, lng: 85.0002, tier: 3 },
+    { name: "Muzaffarpur", lat: 26.1197, lng: 85.3910, tier: 3 },
+    { name: "Siliguri", lat: 26.7271, lng: 88.3953, tier: 3 },
+    { name: "Darjeeling", lat: 27.0410, lng: 88.2663, tier: 3 },
+    { name: "Cuttack", lat: 20.4625, lng: 85.8830, tier: 3 },
+    { name: "Rourkela", lat: 22.2604, lng: 84.8536, tier: 3 },
+    { name: "Puri", lat: 19.8135, lng: 85.8312, tier: 3 },
+    { name: "Dibrugarh", lat: 27.4728, lng: 94.9120, tier: 3 },
+    { name: "Silchar", lat: 24.8333, lng: 92.7789, tier: 3 },
+    { name: "Kargil", lat: 34.5539, lng: 76.1349, tier: 3 },
+    { name: "Anantnag", lat: 33.7311, lng: 75.1487, tier: 3 },
+    { name: "Dharamshala", lat: 32.2190, lng: 76.3234, tier: 3 },
+    { name: "Nainital", lat: 29.3919, lng: 79.4542, tier: 3 },
+    { name: "Kozhikode", lat: 11.2588, lng: 75.7804, tier: 3 },
+    { name: "Tiruchirappalli", lat: 10.7905, lng: 78.7047, tier: 3 },
+    { name: "Salem", lat: 11.6643, lng: 78.1460, tier: 3 },
+    { name: "Puducherry", lat: 11.9416, lng: 79.8083, tier: 3 }
+  ];
+
+  function renderCityLabels() {
+    if (!map || !cityLabelsLayer || typeof map.latLngToContainerPoint !== "function") return;
+    cityLabelsLayer.clearLayers();
+    const zoom = map.getZoom();
+    const maxTier = zoom >= 6.4 ? 3 : (zoom >= 5.2 ? 2 : 1);
+    const bounds = map.getBounds ? map.getBounds().pad(0.15) : null;
+    const placed = [];
+
+    for (const city of INDIA_CITY_LABELS) {
+      if (city.tier > maxTier) continue;
+      if (bounds && !bounds.contains([city.lat, city.lng])) continue;
+      const pt = map.latLngToContainerPoint([city.lat, city.lng]);
+      const minDx = zoom < 5.0 ? 74 : 84;
+      const minDy = 20;
+      if (placed.some(p => Math.abs(p.x - pt.x) < minDx && Math.abs(p.y - pt.y) < minDy)) continue;
+      placed.push(pt);
+
+      L.marker([city.lat, city.lng], {
+        pane: "cityLabelsPane",
+        interactive: false,
+        keyboard: false,
+        icon: L.divIcon({
+          className: "city-map-label-wrap",
+          iconSize: [0, 0],
+          iconAnchor: [-4, 7],
+          html: `<span class="city-map-label tier-${city.tier}"><i class="city-dot"></i>${escapeLocalHtml(city.name)}</span>`
+        })
+      }).addTo(cityLabelsLayer);
+    }
   }
 
   async function addSavedLocationPathway() {
@@ -1318,11 +1595,12 @@
     map = L.map(mapEl, {
       zoomControl: false,
       preferCanvas: true,
-      minZoom: 3,
+      minZoom: 2.5,
+      maxZoom: 18,
       zoomSnap: 0.25,
-      maxBounds: [[6, 67], [38, 99]],
-      maxBoundsViscosity: 1
-    }).setView([21.5, 81.5], 4.5);
+      maxBounds: [[-4, 52], [50, 112]],
+      maxBoundsViscosity: 0.45
+    }).setView([22.5, 80.5], 4.5);
 
     grayBaseLayer = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
       maxZoom: 16,
@@ -1339,7 +1617,7 @@
     satelliteLabelsLayer = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", {
       maxZoom: 18,
       attribution: "Labels &copy; Esri"
-    }).addTo(map);
+    });
     if (mapEl) mapEl.classList.add("is-satellite-active");
 
     map.attributionControl.addAttribution('India boundaries &copy; <a href="https://www.geoboundaries.org/">geoBoundaries</a> / DataMeet (CC BY 2.5 IN)');
@@ -1349,6 +1627,10 @@
     map.getPane("indiaBoundaries").style.zIndex = 390;
     map.createPane("indiaBoundaryOutline");
     map.getPane("indiaBoundaryOutline").style.zIndex = 391;
+    map.createPane("cityLabelsPane");
+    map.getPane("cityLabelsPane").style.zIndex = 415;
+    map.getPane("cityLabelsPane").style.pointerEvents = "none";
+    cityLabelsLayer = L.layerGroup().addTo(map);
     map.createPane("cyclonePane");
     map.getPane("cyclonePane").style.zIndex = 430;
     map.getPane("cyclonePane").style.pointerEvents = "none";
@@ -1359,7 +1641,7 @@
       "Street Map (Gray)": grayBaseLayer,
       "Satellite Imagery": satelliteBaseLayer
     }, {
-      "Place labels": grayLabelsLayer
+      "City Labels": cityLabelsLayer
     }, {
       position: "topright",
       collapsed: true
@@ -1370,8 +1652,10 @@
         const isSat = ev && ev.layer === satelliteBaseLayer;
         setSatelliteMode(isSat, true);
       });
+      map.on("zoomend moveend", renderCityLabels);
     }
     L.control.zoom({ position: "topright" }).addTo(map);
+    renderCityLabels();
 
     if ("ResizeObserver" in window) {
       const ro = new ResizeObserver(() => map.invalidateSize({ animate: false }));
@@ -1455,17 +1739,16 @@
         }, { passive: true });
       }
     }
-    const toolbarEl = document.querySelector(".map-toolbar");
+    const headerEl = document.querySelector(".topbar") || document.getElementById("app-header");
     function syncMapToolbarOffsets() {
-      if (!toolbarEl || !document.documentElement) return;
-      const rect = toolbarEl.getBoundingClientRect();
-      if (rect && rect.bottom > 0) {
-        document.documentElement.style.setProperty("--map-controls-top", `${Math.round(rect.bottom + 10)}px`);
-      }
+      if (!document.documentElement) return;
+      const rect = headerEl ? headerEl.getBoundingClientRect() : null;
+      const topOffset = rect && rect.bottom > 0 ? Math.round(rect.bottom + 10) : 76;
+      document.documentElement.style.setProperty("--map-controls-top", `${topOffset}px`);
     }
     syncMapToolbarOffsets();
-    if ("ResizeObserver" in window && toolbarEl) {
-      new ResizeObserver(() => syncMapToolbarOffsets()).observe(toolbarEl);
+    if ("ResizeObserver" in window && headerEl) {
+      new ResizeObserver(() => syncMapToolbarOffsets()).observe(headerEl);
     }
     window.addEventListener("resize", syncMapToolbarOffsets);
 

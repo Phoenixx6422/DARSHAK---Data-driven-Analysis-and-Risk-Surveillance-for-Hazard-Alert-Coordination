@@ -46,7 +46,7 @@
       <button class="mobile-menu-button icon-button" id="mobile-menu-button" aria-label="Toggle navigation"><i data-lucide="menu"></i></button>
       <a class="brand-mark" href="index.html" aria-label="DARSHAK home"><span class="compass-mark"><i data-lucide="radar"></i></span><span class="brand-name"><strong>DARSH<span>AK</span></strong></span></a>
       <div class="topbar-search">
-        <i data-lucide="search"></i><input id="location-search" type="search" placeholder="Search a place in India..." autocomplete="off" aria-label="Search a place in India">
+        <i data-lucide="search"></i><input id="location-search" type="search" placeholder="Search city, state, or coordinates (e.g. 16.2, 77.3)..." autocomplete="off" aria-label="Search an Indian place or coordinates">
         <kbd>↵</kbd>
       </div>
       <div class="topbar-actions">

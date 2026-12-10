@@ -773,7 +773,23 @@ function initializeMiniMap(initialProfile) {
   const miniSatLabels = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", {
     maxZoom: 18,
     attribution: "Labels &copy; Esri"
-  }).addTo(map);
+  });
+  [
+    ["New Delhi", 28.6139, 77.2090], ["Mumbai", 19.0760, 72.8777], ["Bengaluru", 12.9716, 77.5946],
+    ["Chennai", 13.0827, 80.2707], ["Kolkata", 22.5726, 88.3639], ["Hyderabad", 17.3850, 78.4867],
+    ["Srinagar", 34.0837, 74.7973], ["Guwahati", 26.1445, 91.7362], ["Ahmedabad", 23.0225, 72.5714]
+  ].forEach(([cName, cLat, cLng]) => {
+    L.marker([cLat, cLng], {
+      interactive: false,
+      keyboard: false,
+      icon: L.divIcon({
+        className: "city-map-label-wrap",
+        iconSize: [0, 0],
+        iconAnchor: [-4, 7],
+        html: `<span class="city-map-label tier-2"><i class="city-dot"></i>${cName}</span>`
+      })
+    }).addTo(map);
+  });
   const miniSatBtn = document.getElementById("mini-map-satellite-btn");
   let miniSatActive = true;
   let miniBoundariesLayer = null;
@@ -789,12 +805,10 @@ function initializeMiniMap(initialProfile) {
         map.removeLayer(miniStreet);
         map.removeLayer(miniStreetLabels);
         miniSat.addTo(map);
-        miniSatLabels.addTo(map);
       } else {
         map.removeLayer(miniSat);
         map.removeLayer(miniSatLabels);
         miniStreet.addTo(map);
-        miniStreetLabels.addTo(map);
       }
       container.classList.toggle("is-satellite-active", miniSatActive);
       if (miniBoundariesLayer && typeof miniBoundariesLayer.setStyle === "function") {
@@ -886,6 +900,21 @@ function initializeMiniMap(initialProfile) {
           gradient: { 0.2: "#22c55e", 0.45: "#facc15", 0.68: "#fb923c", 1: "#ef4444" }
         }).addTo(map);
       }
+      zones.forEach(zone => {
+        const lw = zone.live_weather || {};
+        const r24 = Number(lw.daily_rain_mm || 0);
+        const rNow = Number(lw.raw_rain_mm || 0);
+        const cond = String(lw.condition || "");
+        if (r24 >= 0.5 || rNow >= 0.1 || /rain|drizzle|shower|snow|thunderstorm/i.test(cond)) {
+          L.marker([zone.lat, zone.lng], {
+            interactive: false,
+            icon: L.divIcon({
+              className: "weather-effect-icon",
+              html: `<div class="rain-effect ${r24 >= 35 ? "heavy-rain" : ""}"><span class="radar-ripple"></span><div class="rain-cloud"><span class="cloud-core"></span><span class="rain-drops"><i></i><i></i><i></i><i></i><i></i></span></div></div>`
+            })
+          }).addTo(map);
+        }
+      });
     }
 
     if (trackTask.status === "fulfilled" && trackTask.value && trackTask.value.active !== false && trackTask.value.current) {

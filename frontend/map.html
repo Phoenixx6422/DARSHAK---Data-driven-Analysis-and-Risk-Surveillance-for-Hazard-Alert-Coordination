@@ -28,36 +28,12 @@
   <div class="app-shell map-shell">
     <aside id="app-sidebar"></aside>
     <main class="map-page-content">
-      <div class="map-toolbar">
-        <div class="map-title">
-          <p class="eyebrow" id="map-mode-eyebrow">CURRENT LIVE API TELEMETRY ONLY</p>
-          <h1 id="map-page-heading">Risk Map</h1>
-        </div>
-        <div class="map-toolbar-actions">
-          <form id="map-eval-form" style="display: flex; align-items: center; gap: 6px;">
-            <input type="text" id="map-eval-input" placeholder="Coordinates or City (e.g. 16.2, 77.3)" style="padding: 6px 10px; border: 1px solid rgba(148,163,184,.45); border-radius: 8px; font-size: 0.85rem; width: 210px; background: rgba(255,255,255,.78);">
-            <button type="submit" class="button button-white" style="padding: 6px 12px; font-size: 0.85rem;"><i data-lucide="crosshair"></i> Pin</button>
-          </form>
-          <button type="button" id="map-reset-realtime-btn" class="button" style="display: none; padding: 6px 12px; background: #059669; color: #fff; border: none; border-radius: 8px; font-size: 0.82rem; font-weight: 600; cursor: pointer; align-items: center; gap: 5px;">
-            <i data-lucide="rotate-ccw"></i> Go Back to Real-Time Data
-          </button>
-          <button type="button" id="toggle-satellite-btn" class="button button-white is-active" aria-pressed="true" title="Toggle Satellite Imagery">
-            <i data-lucide="satellite"></i> Satellite
-          </button>
-          <button type="button" id="toggle-tectonic-btn" class="button button-white" hidden aria-pressed="false" title="Toggle Indian Seismic &amp; Tectonic Plates">
-            <i data-lucide="layers"></i> Seismic Plates
-          </button>
-          <span class="simulated-badge"><span></span> Live API Data</span>
-          <div class="layers-menu-wrap">
-            <button id="layers-toggle" class="button button-white"><i data-lucide="layers-2"></i> Layers <i data-lucide="chevron-down"></i></button>
-            <div id="layers-menu" class="layers-menu" hidden></div>
-          </div>
-        </div>
-      </div>
-
       <div class="map-canvas-wrap">
         <div id="risk-map" class="risk-map" aria-label="Interactive India-focused live hazard risk map"></div>
         <div id="map-floating-bubble" class="map-floating-bubble" role="toolbar" aria-label="Floating hazard map options"></div>
+        <button type="button" id="map-reset-realtime-btn" class="button map-reset-realtime-floating" style="display: none;">
+          <i data-lucide="rotate-ccw"></i> Go Back to Real-Time Data
+        </button>
         <div id="map-legend" class="map-legend floating-legend" aria-label="Risk level legend">
           <span><i class="legend-dot low"></i>Safe / Low</span>
           <span><i class="legend-dot moderate"></i>Moderate</span>
