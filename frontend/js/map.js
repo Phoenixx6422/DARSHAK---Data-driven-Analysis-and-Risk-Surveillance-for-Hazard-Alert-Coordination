@@ -252,6 +252,7 @@
           const lw = (match && match.live_weather) || {};
           const windTxt = lw.windSpeed || "14 km/h";
           const presTxt = lw.pressure || "1012 hPa";
+          const buoyTooltip = `<strong>${escapeLocalHtml(st.name)}</strong><br>Wind: ${escapeLocalHtml(windTxt)} · Pressure: ${escapeLocalHtml(presTxt)}<br><span style="color:#22c55e;">Normal Maritime Watch</span>`;
           L.circle([st.lat, st.lng], {
             radius: 135000,
             color: "#38bdf8",
@@ -260,15 +261,16 @@
             dashArray: "6 5",
             fillColor: "#0ea5e9",
             fillOpacity: 0.12
-          }).bindTooltip(
-            `<strong>${escapeLocalHtml(st.name)}</strong><br>Wind: ${escapeLocalHtml(windTxt)} · Pressure: ${escapeLocalHtml(presTxt)}<br><span style="color:#22c55e;">Normal Maritime Watch</span>`,
-            { sticky: true, direction: "top", className: "glass-stat-tooltip" }
-          ).bindPopup(
-            `<div class="zone-popup"><strong>${escapeLocalHtml(st.name)}</strong><span>Wind: ${escapeLocalHtml(windTxt)} ? Pressure: ${escapeLocalHtml(presTxt)}</span><br><span>No active cyclonic storm</span></div>`
-          ).addTo(group);
+          }).bindTooltip(buoyTooltip, { sticky: true, direction: "top", className: "glass-stat-tooltip" })
+            .bindPopup(
+              `<div class="zone-popup"><strong>${escapeLocalHtml(st.name)}</strong><span>Wind: ${escapeLocalHtml(windTxt)} · Pressure: ${escapeLocalHtml(presTxt)}</span><br><span>No active cyclonic storm</span></div>`
+            ).addTo(group);
           L.circleMarker([st.lat, st.lng], {
             radius: 6, color: "#ffffff", weight: 2, fillColor: "#38bdf8", fillOpacity: 0.95
-          }).addTo(group);
+          }).bindTooltip(buoyTooltip, { sticky: true, direction: "top", className: "glass-stat-tooltip" })
+            .bindPopup(
+              `<div class="zone-popup"><strong>${escapeLocalHtml(st.name)}</strong><span>Wind: ${escapeLocalHtml(windTxt)} · Pressure: ${escapeLocalHtml(presTxt)}</span><br><span>No active cyclonic storm</span></div>`
+            ).addTo(group);
         });
       }
       return;
@@ -309,7 +311,10 @@
           iconAnchor: [14, 14],
           html: '<div class="cyclone-eye-hotspot"><span></span></div>'
         })
-      }).bindPopup(`<div class="zone-popup"><strong>Simulated Cyclone (${escapeLocalHtml(activeSim.location.name)})</strong><span>${escapeLocalHtml(activeSim.inputs.wind_speed_kmh)} km/h · ${escapeLocalHtml(activeSim.inputs.pressure_hpa)} hPa</span></div>`).addTo(group);
+      }).bindTooltip(
+        `<strong>Simulated Cyclone (${escapeLocalHtml(activeSim.location.name)})</strong><br>Wind: ${escapeLocalHtml(activeSim.inputs.wind_speed_kmh)} km/h · Pressure: ${escapeLocalHtml(activeSim.inputs.pressure_hpa)} hPa`,
+        { sticky: true, direction: "top", className: "glass-stat-tooltip" }
+      ).bindPopup(`<div class="zone-popup"><strong>Simulated Cyclone (${escapeLocalHtml(activeSim.location.name)})</strong><span>${escapeLocalHtml(activeSim.inputs.wind_speed_kmh)} km/h · ${escapeLocalHtml(activeSim.inputs.pressure_hpa)} hPa</span></div>`).addTo(group);
     }
   }
 
@@ -327,11 +332,15 @@
 
       plotted.push([zone.lat, zone.lng]);
       const heavy = rain24 >= 35 || rainNow >= 5;
+      const rainTip = `<strong>${escapeLocalHtml(zone.name)} · Precipitation Watch</strong><br>${escapeLocalHtml(cond || "Active Rain")} · 24h Rain: <b>${escapeLocalHtml(lw.rainfall || `${rain24} mm`)}</b><br>SafetyScore: <b>${escapeLocalHtml(zone.score ?? 85)}/100</b> (${escapeLocalHtml(zone.level || "Low")})`;
       const icon = L.divIcon({
         className: "weather-effect-icon",
         html: `<div class="rain-effect ${heavy ? "heavy-rain" : ""}"><span class="radar-ripple"></span><span class="radar-ripple"></span><span class="radar-ripple"></span><span class="radar-ripple-dot"></span><div class="rain-cloud"><span class="cloud-core"></span><span class="rain-drops"><i></i><i></i><i></i><i></i><i></i></span></div></div>`
       });
-      L.marker([zone.lat, zone.lng], { icon, interactive: false }).addTo(group);
+      L.marker([zone.lat, zone.lng], { icon })
+        .bindTooltip(rainTip, { sticky: true, direction: "top", className: "glass-stat-tooltip" })
+        .bindPopup(`<div class="zone-popup">${rainTip}</div>`)
+        .addTo(group);
     });
 
     if (floodData && Array.isArray(floodData.zones)) {
@@ -342,21 +351,29 @@
         if (!isRaining || !Number.isFinite(fz.lat) || !Number.isFinite(fz.lng) || hasNearby(fz.lat, fz.lng)) return;
         plotted.push([fz.lat, fz.lng]);
         const heavy = rain24 >= 35;
+        const fzRainTip = `<strong>${escapeLocalHtml(fz.name)} · Precipitation Watch</strong><br>${escapeLocalHtml(cond || "Active Rain")} · 24h Rain: <b>${escapeLocalHtml(rain24)} mm</b><br>Flood Risk: <b>${escapeLocalHtml(fz.flood_risk_score ?? 0)}%</b> (${escapeLocalHtml(fz.level || "Safe")})`;
         const icon = L.divIcon({
           className: "weather-effect-icon",
           html: `<div class="rain-effect ${heavy ? "heavy-rain" : ""}"><span class="radar-ripple"></span><span class="radar-ripple"></span><span class="radar-ripple"></span><span class="radar-ripple-dot"></span><div class="rain-cloud"><span class="cloud-core"></span><span class="rain-drops"><i></i><i></i><i></i><i></i><i></i></span></div></div>`
         });
-        L.marker([fz.lat, fz.lng], { icon, interactive: false }).addTo(group);
+        L.marker([fz.lat, fz.lng], { icon })
+          .bindTooltip(fzRainTip, { sticky: true, direction: "top", className: "glass-stat-tooltip" })
+          .bindPopup(`<div class="zone-popup">${fzRainTip}</div>`)
+          .addTo(group);
       });
     }
 
     if (activeSim && activeSim.inputs && Number(activeSim.inputs.rainfall_24h_mm) >= 5) {
       const heavy = Number(activeSim.inputs.rainfall_24h_mm) >= 50;
+      const simRainTip = `<strong>Simulated Rainfall (${escapeLocalHtml(activeSim.location.name)})</strong><br>24h Rain: <b>${escapeLocalHtml(activeSim.inputs.rainfall_24h_mm)} mm</b>`;
       const icon = L.divIcon({
         className: "weather-effect-icon",
         html: `<div class="rain-effect ${heavy ? "heavy-rain" : ""}"><span class="radar-ripple"></span><span class="radar-ripple"></span><span class="radar-ripple"></span><span class="radar-ripple-dot"></span><div class="rain-cloud"><span class="cloud-core"></span><span class="rain-drops"><i></i><i></i><i></i><i></i><i></i></span></div></div>`
       });
-      L.marker([activeSim.location.latitude, activeSim.location.longitude], { icon, interactive: false }).addTo(group);
+      L.marker([activeSim.location.latitude, activeSim.location.longitude], { icon })
+        .bindTooltip(simRainTip, { sticky: true, direction: "top", className: "glass-stat-tooltip" })
+        .bindPopup(`<div class="zone-popup">${simRainTip}</div>`)
+        .addTo(group);
     }
   }
 
@@ -506,21 +523,25 @@
       const lw = zone.live_weather || {};
       const pVal = Number(lw.raw_pressure_hpa || 1012);
       const isLow = pVal < 1002;
+      const pTxt = lw.pressure || `${pVal} hPa`;
+      const pTooltip = `<strong>${escapeLocalHtml(zone.name)}</strong><br>Surface Pressure: <b>${escapeLocalHtml(pTxt)}</b>${isLow ? " (Low Pressure)" : ""}<br>Wind: ${escapeLocalHtml(lw.windSpeed || "N/A")} · Condition: ${escapeLocalHtml(lw.condition || "Clear")}`;
       L.marker([zone.lat, zone.lng], {
         icon: L.divIcon({
           className: "isobar-label-wrap",
           iconSize: [78, 22],
           iconAnchor: [39, 11],
-          html: `<span class="isobar-label ${isLow ? "is-low" : ""}">${escapeLocalHtml(lw.pressure || `${pVal} hPa`)}</span>`
+          html: `<span class="isobar-label ${isLow ? "is-low" : ""}">${escapeLocalHtml(pTxt)}</span>`
         })
-      }).bindPopup(`<div class="zone-popup"><strong>${escapeLocalHtml(zone.name)}</strong><span>Surface Pressure: ${escapeLocalHtml(lw.pressure || `${pVal} hPa`)}</span></div>`).addTo(group);
+      }).bindTooltip(pTooltip, { sticky: true, direction: "top", className: "glass-stat-tooltip" })
+        .bindPopup(`<div class="zone-popup"><strong>${escapeLocalHtml(zone.name)}</strong><span>Surface Pressure: <b>${escapeLocalHtml(pTxt)}</b></span><br><span>Wind: ${escapeLocalHtml(lw.windSpeed || "N/A")} · ${escapeLocalHtml(lw.condition || "Clear")}</span></div>`).addTo(group);
     });
 
     if (activeSim && activeSim.inputs) {
       const simP = Number(activeSim.inputs.pressure_hpa || 1000);
       L.circle([activeSim.location.latitude, activeSim.location.longitude], {
         radius: 110000, color: "#7b4ec4", fillColor: "#9c74da", fillOpacity: 0.14, weight: 2
-      }).addTo(group).bindPopup(`<strong>Simulated Low Pressure</strong><br>${simP} hPa`);
+      }).bindTooltip(`<strong>Simulated Low Pressure</strong><br>${simP} hPa`, { sticky: true, direction: "top", className: "glass-stat-tooltip" })
+        .addTo(group).bindPopup(`<strong>Simulated Low Pressure</strong><br>${simP} hPa`);
     }
   }
 
@@ -537,13 +558,21 @@
     list.forEach(z => {
       const c = z.color || redGreenColor(z.flood_risk_score);
       const riskVal = Number(z.flood_risk_score || 0);
+      const floodTip = `<strong>${escapeLocalHtml(z.name)}</strong><br>Flood Risk: <b>${escapeLocalHtml(z.flood_risk_score)}%</b> (${escapeLocalHtml(z.level)})<br>Discharge: ${escapeLocalHtml(z.river_discharge_m3s)} m³/s · Rain: ${escapeLocalHtml(z.rainfall_24h_mm)} mm`;
+      const floodPopup =
+        `<div class="zone-popup"><strong>${escapeLocalHtml(z.name)}</strong>` +
+        `<span>Flood Risk: <b>${escapeLocalHtml(z.flood_risk_score)}% (${escapeLocalHtml(z.level)})</b></span><br>` +
+        `<span>River Discharge: ${escapeLocalHtml(z.river_discharge_m3s)} m³/s (Danger ~${escapeLocalHtml(z.danger_discharge_m3s)})</span><br>` +
+        `<span>24h Rainfall: ${escapeLocalHtml(z.rainfall_24h_mm)} mm</span></div>`;
+
       L.circle([z.lat, z.lng], {
         radius: 70000 + riskVal * 550,
         color: "#ffffff",
         opacity: 0.55,
         fillColor: c,
         weight: 1.5,
-        fillOpacity: 0.24
+        fillOpacity: 0.24,
+        interactive: false
       }).addTo(group);
 
       L.circle([z.lat, z.lng], {
@@ -552,12 +581,8 @@
         fillColor: c,
         weight: 2.4,
         fillOpacity: 0.22
-      }).bindPopup(
-        `<div class="zone-popup"><strong>${escapeLocalHtml(z.name)}</strong>` +
-        `<span>Flood Risk: <b>${escapeLocalHtml(z.flood_risk_score)}% (${escapeLocalHtml(z.level)})</b></span><br>` +
-        `<span>River Discharge: ${escapeLocalHtml(z.river_discharge_m3s)} m³/s (Danger ~${escapeLocalHtml(z.danger_discharge_m3s)})</span><br>` +
-        `<span>24h Rainfall: ${escapeLocalHtml(z.rainfall_24h_mm)} mm</span></div>`
-      ).addTo(group);
+      }).bindTooltip(floodTip, { sticky: true, direction: "top", className: "glass-stat-tooltip" })
+        .bindPopup(floodPopup).addTo(group);
 
       L.marker([z.lat, z.lng], {
         icon: L.divIcon({
@@ -566,19 +591,16 @@
           iconAnchor: [29, 11],
           html: `<span class="aqi-badge-pin" style="background:${escapeLocalHtml(c)};">${Math.round(riskVal)}% Flood</span>`
         })
-      }).bindTooltip(
-        `<strong>${escapeLocalHtml(z.name)}</strong><br>Flood Risk: <b>${escapeLocalHtml(z.flood_risk_score)}%</b> (${escapeLocalHtml(z.level)})<br>Discharge: ${escapeLocalHtml(z.river_discharge_m3s)} m³/s · Rain: ${escapeLocalHtml(z.rainfall_24h_mm)} mm`,
-        { sticky: true, direction: "top", className: "glass-stat-tooltip" }
-      ).bindPopup(
-        `<div class="zone-popup"><strong>${escapeLocalHtml(z.name)}</strong><span>Flood Risk: ${escapeLocalHtml(z.flood_risk_score)}% · ${escapeLocalHtml(z.level)}</span></div>`
-      ).addTo(group);
+      }).bindTooltip(floodTip, { sticky: true, direction: "top", className: "glass-stat-tooltip" })
+        .bindPopup(floodPopup).addTo(group);
     });
 
     if (activeSim && activeSim.inputs && (Number(activeSim.inputs.rainfall_24h_mm) >= 100 || Number(activeSim.inputs.river_gauge_above_danger_m) >= 1.0)) {
       L.circle([activeSim.location.latitude, activeSim.location.longitude], {
         radius: 115000, className: "flood-watch-poly",
         color: "#dc2626", fillColor: "#dc2626", weight: 2, fillOpacity: 0.35
-      }).addTo(group).bindPopup(`<strong>Simulated Flood Zone (${escapeLocalHtml(activeSim.location.name)})</strong><br>Rain: ${escapeLocalHtml(activeSim.inputs.rainfall_24h_mm)} mm`);
+      }).bindTooltip(`<strong>Simulated Flood Zone (${escapeLocalHtml(activeSim.location.name)})</strong><br>Rain: ${escapeLocalHtml(activeSim.inputs.rainfall_24h_mm)} mm`, { sticky: true, direction: "top", className: "glass-stat-tooltip" })
+        .addTo(group).bindPopup(`<strong>Simulated Flood Zone (${escapeLocalHtml(activeSim.location.name)})</strong><br>Rain: ${escapeLocalHtml(activeSim.inputs.rainfall_24h_mm)} mm`);
     }
   }
 
@@ -590,22 +612,29 @@
 
     list.forEach(z => {
       const c = z.color || redGreenColor(z.landslide_risk_score);
-      L.circle([z.lat, z.lng], {
-        radius: 62000 + Number(z.landslide_risk_score || 0) * 520,
-        color: c, fillColor: c, weight: 2, fillOpacity: 0.28
-      }).bindPopup(
+      const lsScore = Math.round(Number(z.landslide_risk_score || 0));
+      const lsTip = `<strong>${escapeLocalHtml(z.name)}</strong><br>Landslide Risk: <b>${escapeLocalHtml(z.landslide_risk_score)}%</b> (${escapeLocalHtml(z.level)})<br>Slope: ${escapeLocalHtml(z.slope_deg)}° · Humidity: ${escapeLocalHtml(z.humidity_pct)}% · Rain: ${escapeLocalHtml(z.rainfall_24h_mm)} mm`;
+      const lsPopup =
         `<div class="zone-popup"><strong>${escapeLocalHtml(z.name)}</strong>` +
         `<span>Landslide Risk: <b>${escapeLocalHtml(z.landslide_risk_score)}% (${escapeLocalHtml(z.level)})</b></span><br>` +
         `<span>Slope Proxy: ${escapeLocalHtml(z.slope_deg)}° · Humidity: ${escapeLocalHtml(z.humidity_pct)}%</span><br>` +
-        `<span>24h Rainfall: ${escapeLocalHtml(z.rainfall_24h_mm)} mm</span></div>`
-      ).addTo(group);
+        `<span>24h Rainfall: ${escapeLocalHtml(z.rainfall_24h_mm)} mm</span></div>`;
 
-      L.circleMarker([z.lat, z.lng], {
-        radius: 7, color: "#fff", weight: 2, fillColor: c, fillOpacity: 0.95
-      }).bindTooltip(
-        `<strong>${escapeLocalHtml(z.name)}</strong><br>Landslide Risk: <b>${escapeLocalHtml(z.landslide_risk_score)}%</b> (${escapeLocalHtml(z.level)})<br>Slope: ${escapeLocalHtml(z.slope_deg)}° · Rain: ${escapeLocalHtml(z.rainfall_24h_mm)} mm`,
-        { sticky: true, direction: "top", className: "glass-stat-tooltip" }
-      ).addTo(group);
+      L.circle([z.lat, z.lng], {
+        radius: 62000 + Number(z.landslide_risk_score || 0) * 520,
+        color: c, fillColor: c, weight: 2, fillOpacity: 0.28
+      }).bindTooltip(lsTip, { sticky: true, direction: "top", className: "glass-stat-tooltip" })
+        .bindPopup(lsPopup).addTo(group);
+
+      L.marker([z.lat, z.lng], {
+        icon: L.divIcon({
+          className: "aqi-badge-wrap",
+          iconSize: [58, 22],
+          iconAnchor: [29, 11],
+          html: `<span class="aqi-badge-pin" style="background:${escapeLocalHtml(c)};">${lsScore}% Risk</span>`
+        })
+      }).bindTooltip(lsTip, { sticky: true, direction: "top", className: "glass-stat-tooltip" })
+        .bindPopup(lsPopup).addTo(group);
     });
   }
 
@@ -714,7 +743,8 @@
         fillColor: band.color,
         fillOpacity: 0.10,
         dashArray: "4 4"
-      }).bindPopup(`<div class="zone-popup"><strong>${escapeLocalHtml(band.name)}</strong><span>${escapeLocalHtml(band.zone)}</span></div>`).addTo(group);
+      }).bindTooltip(`<strong>${escapeLocalHtml(band.name)}</strong><br>${escapeLocalHtml(band.zone)}`, { sticky: true, direction: "top", className: "glass-stat-tooltip" })
+        .bindPopup(`<div class="zone-popup"><strong>${escapeLocalHtml(band.name)}</strong><span>${escapeLocalHtml(band.zone)}</span></div>`).addTo(group);
     });
 
     TECTONIC_FAULTS.forEach(fault => {
@@ -723,9 +753,10 @@
         weight: fault.weight,
         opacity: 0.9,
         dashArray: fault.dash || undefined
-      }).bindPopup(
-        `<div class="zone-popup"><strong>${escapeLocalHtml(fault.name)}</strong><span>${escapeLocalHtml(fault.rate)}</span></div>`
-      ).addTo(group);
+      }).bindTooltip(`<strong>${escapeLocalHtml(fault.name)}</strong><br>${escapeLocalHtml(fault.rate)}`, { sticky: true, direction: "top", className: "glass-stat-tooltip" })
+        .bindPopup(
+          `<div class="zone-popup"><strong>${escapeLocalHtml(fault.name)}</strong><span>${escapeLocalHtml(fault.rate)}</span></div>`
+        ).addTo(group);
 
       const mid = fault.coords[Math.floor(fault.coords.length / 2)];
       L.marker(mid, {
@@ -819,18 +850,21 @@
 
     stations.forEach(s => {
       const c = s.color || aqiColorClient(s.us_aqi);
+      const aqiTip = `<strong>${escapeLocalHtml(s.name)}</strong><br>US AQI: <b>${escapeLocalHtml(s.us_aqi)}</b> (${escapeLocalHtml(s.category)})<br>PM2.5: ${escapeLocalHtml(s.pm2_5)} µg/m³ · PM10: ${escapeLocalHtml(s.pm10)} µg/m³`;
+      const aqiPopup =
+        `<div class="zone-popup"><strong>${escapeLocalHtml(s.name)}</strong>` +
+        `<span>US AQI: <b>${escapeLocalHtml(s.us_aqi)} (${escapeLocalHtml(s.category)})</b></span><br>` +
+        `<span>PM2.5: ${escapeLocalHtml(s.pm2_5)} µg/m³ · PM10: ${escapeLocalHtml(s.pm10)} µg/m³</span><br>` +
+        `<span>NO₂: ${escapeLocalHtml(s.no2)} · O₃: ${escapeLocalHtml(s.ozone)}</span></div>`;
+
       L.circle([s.lat, s.lng], {
         radius: 58000 + Math.min(200, Number(s.us_aqi || 0)) * 280,
         color: c,
         fillColor: c,
         weight: 1.8,
         fillOpacity: 0.25
-      }).bindPopup(
-        `<div class="zone-popup"><strong>${escapeLocalHtml(s.name)}</strong>` +
-        `<span>US AQI: <b>${escapeLocalHtml(s.us_aqi)} (${escapeLocalHtml(s.category)})</b></span><br>` +
-        `<span>PM2.5: ${escapeLocalHtml(s.pm2_5)} µg/m³ · PM10: ${escapeLocalHtml(s.pm10)} µg/m³</span><br>` +
-        `<span>NO₂: ${escapeLocalHtml(s.no2)} · O₃: ${escapeLocalHtml(s.ozone)}</span></div>`
-      ).addTo(group);
+      }).bindTooltip(aqiTip, { sticky: true, direction: "top", className: "glass-stat-tooltip" })
+        .bindPopup(aqiPopup).addTo(group);
 
       L.marker([s.lat, s.lng], {
         icon: L.divIcon({
@@ -839,12 +873,8 @@
           iconAnchor: [26, 11],
           html: `<span class="aqi-badge-pin" style="background:${escapeLocalHtml(c)};">AQI ${escapeLocalHtml(s.us_aqi)}</span>`
         })
-      }).bindTooltip(
-        `<strong>${escapeLocalHtml(s.name)}</strong><br>US AQI: <b>${escapeLocalHtml(s.us_aqi)}</b> (${escapeLocalHtml(s.category)})<br>PM2.5: ${escapeLocalHtml(s.pm2_5)} µg/m³ · PM10: ${escapeLocalHtml(s.pm10)} µg/m³`,
-        { sticky: true, direction: "top", className: "glass-stat-tooltip" }
-      ).bindPopup(
-        `<div class="zone-popup"><strong>${escapeLocalHtml(s.name)}</strong><span>US AQI: ${escapeLocalHtml(s.us_aqi)} (${escapeLocalHtml(s.category)})</span></div>`
-      ).addTo(group);
+      }).bindTooltip(aqiTip, { sticky: true, direction: "top", className: "glass-stat-tooltip" })
+        .bindPopup(aqiPopup).addTo(group);
     });
   }
 
@@ -854,26 +884,41 @@
 
     regs.forEach(r => {
       const c = r.color || redGreenColor(r.hazard_score);
+      const eqRegTip = `<strong>${escapeLocalHtml(r.name)}</strong><br>30d M≥4.5 Prob: <b>${escapeLocalHtml(r.m45_prob_30d_pct)}%</b> (${escapeLocalHtml(r.level || "Moderate")})<br>BIS Zone ${escapeLocalHtml(r.bis_zone)} · 30d Quakes: ${escapeLocalHtml(r.events_30d)} · 365d Max: M ${escapeLocalHtml(r.max_mag_365d)}`;
+      const eqRegPopup =
+        `<div class="zone-popup"><strong>${escapeLocalHtml(r.name)}</strong>` +
+        `<span>30d M≥4.5 Probability: <b>${escapeLocalHtml(r.m45_prob_30d_pct)}%</b></span><br>` +
+        `<span>30d Quakes (M≥3.5): ${escapeLocalHtml(r.events_30d)} · 365d Max: M ${escapeLocalHtml(r.max_mag_365d)}</span></div>`;
+
       L.circle([r.lat, r.lng], {
         radius: 135000,
         color: c, fillColor: c, weight: 2, dashArray: "5 4", fillOpacity: 0.18
-      }).bindPopup(
-        `<div class="zone-popup"><strong>${escapeLocalHtml(r.name)}</strong>` +
-        `<span>30d M≥4.5 Probability: <b>${escapeLocalHtml(r.m45_prob_30d_pct)}%</b></span><br>` +
-        `<span>30d Quakes (M≥3.5): ${escapeLocalHtml(r.events_30d)} · 365d Max: M ${escapeLocalHtml(r.max_mag_365d)}</span></div>`
-      ).addTo(group);
+      }).bindTooltip(eqRegTip, { sticky: true, direction: "top", className: "glass-stat-tooltip" })
+        .bindPopup(eqRegPopup).addTo(group);
+
+      L.marker([r.lat, r.lng], {
+        icon: L.divIcon({
+          className: "aqi-badge-wrap",
+          iconSize: [68, 22],
+          iconAnchor: [34, 11],
+          html: `<span class="aqi-badge-pin" style="background:${escapeLocalHtml(c)};">Prob ${escapeLocalHtml(r.m45_prob_30d_pct)}%</span>`
+        })
+      }).bindTooltip(eqRegTip, { sticky: true, direction: "top", className: "glass-stat-tooltip" })
+        .bindPopup(eqRegPopup).addTo(group);
     });
 
     quakes.forEach(q => {
       const c = q.mag >= 5.0 ? "#dc2626" : (q.mag >= 4.2 ? "#f97316" : "#eab308");
+      const qTip = `<strong>M ${escapeLocalHtml(q.mag)} Earthquake</strong><br>${escapeLocalHtml(q.place)}<br>Depth: ${escapeLocalHtml(q.depth_km)} km`;
       L.circleMarker([q.lat, q.lng], {
         radius: Math.max(5, (Number(q.mag) - 2.5) * 4),
         color: "#fff", weight: 1.8, fillColor: c, fillOpacity: 0.92
-      }).bindPopup(
-        `<div class="zone-popup"><strong>M ${escapeLocalHtml(q.mag)} Earthquake</strong>` +
-        `<span>${escapeLocalHtml(q.place)}</span><br>` +
-        `<span>Depth: ${escapeLocalHtml(q.depth_km)} km · ${escapeLocalHtml(q.time_iso)}</span></div>`
-      ).addTo(group);
+      }).bindTooltip(qTip, { sticky: true, direction: "top", className: "glass-stat-tooltip" })
+        .bindPopup(
+          `<div class="zone-popup"><strong>M ${escapeLocalHtml(q.mag)} Earthquake</strong>` +
+          `<span>${escapeLocalHtml(q.place)}</span><br>` +
+          `<span>Depth: ${escapeLocalHtml(q.depth_km)} km · ${escapeLocalHtml(q.time_iso)}</span></div>`
+        ).addTo(group);
     });
   }
 
@@ -1565,7 +1610,10 @@
       activeLng = lng;
       L.marker([lat, lng], {
         icon: L.divIcon({ className: "saved-location-icon", html: '<div class="saved-location-marker"><i data-lucide="map-pin"></i></div>' })
-      }).bindPopup(`<strong>Your saved location</strong><br>${escapeLocalHtml(profile.location || "Saved Point")}<br>${lat.toFixed(4)}°N, ${lng.toFixed(4)}°E`).addTo(map);
+      }).bindTooltip(
+        `<strong>Saved Location</strong><br>${escapeLocalHtml(profile.location || "Saved Point")} (${lat.toFixed(2)}°N, ${lng.toFixed(2)}°E)`,
+        { sticky: true, direction: "top", className: "glass-stat-tooltip" }
+      ).bindPopup(`<strong>Your saved location</strong><br>${escapeLocalHtml(profile.location || "Saved Point")}<br>${lat.toFixed(4)}°N, ${lng.toFixed(4)}°E`).addTo(map);
 
       const liveCyclone = Boolean(track && track.active && track.current);
       const simCyclone = Boolean(activeSim && activeSim.inputs && Number(activeSim.inputs.wind_speed_kmh) >= 60);

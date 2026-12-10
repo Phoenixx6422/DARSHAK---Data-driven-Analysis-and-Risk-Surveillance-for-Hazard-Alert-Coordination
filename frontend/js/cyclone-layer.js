@@ -49,13 +49,15 @@ function addCycloneTrack(group, track) {
   track.path.forEach(point => {
     const winds = point.wind ? `<br><span>Winds ${escapeHtml(point.wind)}, gusts ${escapeHtml(point.gust)}</span>` : "";
     L.circleMarker([point.lat, point.lng], { radius: 5, color: "#fff", weight: 2, fillColor: cycloneColors.path, fillOpacity: 1 })
+      .bindTooltip(`<strong>${escapeHtml(point.time)}</strong><br>${escapeHtml(point.category)}${winds}`, { sticky: true, direction: "top", className: "glass-stat-tooltip" })
       .bindPopup(`<div class="zone-popup"><strong>${escapeHtml(point.time)}</strong><br><span>${escapeHtml(point.category)}</span>${winds}<br><span>Schematic position</span></div>`)
       .addTo(group);
   });
 
   L.marker([track.landfall.point.lat, track.landfall.point.lng], {
     icon: L.divIcon({ className: "landfall-div-icon", html: '<div class="landfall-marker"><i data-lucide="flag"></i></div>' })
-  }).bindPopup(`<div class="zone-popup"><strong>Expected landfall</strong><br><span>${escapeHtml(track.landfall.time)}</span><br><span>Winds ${escapeHtml(track.landfall.wind)}, gusts ${escapeHtml(track.landfall.gust)}</span></div>`)
+  }).bindTooltip(`<strong>Expected Landfall</strong><br>${escapeHtml(track.landfall.time)}<br>Winds ${escapeHtml(track.landfall.wind)}, gusts ${escapeHtml(track.landfall.gust)}`, { sticky: true, direction: "top", className: "glass-stat-tooltip" })
+    .bindPopup(`<div class="zone-popup"><strong>Expected landfall</strong><br><span>${escapeHtml(track.landfall.time)}</span><br><span>Winds ${escapeHtml(track.landfall.wind)}, gusts ${escapeHtml(track.landfall.gust)}</span></div>`)
     .addTo(group);
 }
 
@@ -70,7 +72,8 @@ function addCycloneMarker(group, track) {
       html: `<div class="cyclone-marker"><i data-lucide="tornado"></i></div><span class="motion-dir" style="transform: rotate(${bearing}deg)"><span class="motion-arrow"></span></span>`
     }),
     zIndexOffset: 500
-  }).bindPopup(`<div class="zone-popup"><strong>Cyclone ${escapeHtml(track.name)}</strong><br><span>${escapeHtml(current.category)}, ${escapeHtml(current.windRange)}</span><br><span>Moving ${escapeHtml(current.motion)}</span><br><span>${escapeHtml(current.distances)}</span><br><span>IMD position: ${escapeHtml(current.time)}</span></div>`)
+  }).bindTooltip(`<strong>Cyclone ${escapeHtml(track.name)}</strong><br>${escapeHtml(current.category)}, ${escapeHtml(current.windRange)}<br>Moving ${escapeHtml(current.motion)}`, { sticky: true, direction: "top", className: "glass-stat-tooltip" })
+    .bindPopup(`<div class="zone-popup"><strong>Cyclone ${escapeHtml(track.name)}</strong><br><span>${escapeHtml(current.category)}, ${escapeHtml(current.windRange)}</span><br><span>Moving ${escapeHtml(current.motion)}</span><br><span>${escapeHtml(current.distances)}</span><br><span>IMD position: ${escapeHtml(current.time)}</span></div>`)
     .addTo(group);
 }
 
@@ -79,6 +82,7 @@ function addSurgeZone(group, track) {
   if (!track) return;
   L.polygon(track.surge.polygon, {
     color: cycloneColors.surge, fillColor: cycloneColors.surge, weight: 2, fillOpacity: .38
-  }).bindPopup(`<div class="zone-popup"><strong>Storm surge (approximate area)</strong><br><span>${escapeHtml(track.surge.height)}</span><br><span>${escapeHtml(track.surge.districts)}</span></div>`)
+  }).bindTooltip(`<strong>Storm Surge Watch</strong><br>${escapeHtml(track.surge.height)} · ${escapeHtml(track.surge.districts)}`, { sticky: true, direction: "top", className: "glass-stat-tooltip" })
+    .bindPopup(`<div class="zone-popup"><strong>Storm surge (approximate area)</strong><br><span>${escapeHtml(track.surge.height)}</span><br><span>${escapeHtml(track.surge.districts)}</span></div>`)
     .addTo(group);
 }

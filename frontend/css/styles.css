@@ -195,7 +195,7 @@ h1, h2 { font-family: var(--heading); letter-spacing: -.4px; }
 .cyclone-eye-hotspot.is-small { width: 22px; height: 22px; }
 .cyclone-eye-hotspot.is-small span { width: 8px; height: 8px; }
 .animated-track { animation: track-flow 1.4s linear infinite; }
-.isobar-label-wrap { background: transparent; border: 0; pointer-events: none; }
+.isobar-label-wrap { background: transparent; border: 0; cursor: pointer; }
 .isobar-label { display: inline-block; padding: 2px 7px; border-radius: 10px; background: rgba(255,255,255,.92); border: 1px solid #d5c7ef; color: #5b3da0; font-size: 9px; font-weight: 700; box-shadow: 0 2px 6px rgba(34,26,64,.12); white-space: nowrap; }
 .isobar-label.is-low { color: #fff; background: #7b4ec4; border-color: #6b3eb8; }
 .flood-watch-poly { animation: flood-pulse 3.2s ease-in-out infinite; }
@@ -358,7 +358,7 @@ h1, h2 { font-family: var(--heading); letter-spacing: -.4px; }
 .heavy-rain .radar-ripple { animation-duration:2.4s;border-color:rgba(28,108,177,.82); }
 .heavy-rain .radar-ripple:nth-child(2) { animation-delay:.8s; }
 .heavy-rain .radar-ripple:nth-child(3) { animation-delay:1.6s; }
-.rain-cloud { position:absolute;left:10px;top:0;width:74px;height:54px;animation:cloud-drift 7s ease-in-out infinite alternate; }
+.rain-cloud { position:absolute;left:10px;top:0;width:74px;height:54px;animation:cloud-drift 7s ease-in-out infinite alternate;pointer-events:auto;cursor:pointer; }
 .cloud-core { position:absolute; left:14px; top:8px; width:48px; height:20px; border-radius:20px; background:rgba(82,111,139,.78); box-shadow:-12px 6px 0 -2px rgba(82,111,139,.65), 12px 6px 0 -3px rgba(82,111,139,.7); }
 .rain-drops { position:absolute; left:18px; top:29px; display:flex; gap:6px; }
 .rain-drops i { width:2px; height:12px; display:block; background:#58a5db; border-radius:2px; animation:rain-fall .65s linear infinite; }
